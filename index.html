@@ -75,6 +75,15 @@ ul.why{margin:6px 0 10px;padding-left:20px}ul.why li{margin:2px 0}
 .alt .n{font-weight:800;font-size:17px}
 .alt .w{font-size:26px;font-weight:900;font-variant-numeric:tabular-nums;text-align:right}
 .bar{height:10px;border-radius:99px;background:var(--panel2);overflow:hidden}.bar i{display:block;height:100%;background:var(--g)}
+.route{list-style:none;margin:8px 0 0;padding:0}
+.route li{display:grid;grid-template-columns:2.2em 3.4em minmax(0,1fr) auto;gap:8px;align-items:center;padding:7px 0;border-bottom:1px dashed var(--line)}
+.route .no{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;background:var(--blue);color:#fff;font-weight:900;font-size:14px}
+.route li.next .no{background:var(--hot);box-shadow:0 0 0 3px var(--hotbg)}
+.route li.train .no{background:transparent;color:var(--blueink);font-size:18px}
+.route .t{font-weight:900;font-variant-numeric:tabular-nums;color:var(--blueink)}
+.route .nm{font-weight:800}
+.route button{min-height:44px;padding:4px 10px;font-size:14px}
+#chg .banner{animation:none}
 .fixed{list-style:none;margin:0;padding:0}
 .fixed li{display:grid;grid-template-columns:4.2em minmax(0,1fr);gap:10px;padding:8px 0;border-bottom:1px dashed var(--line)}
 .fixed .t{font-weight:900;font-variant-numeric:tabular-nums;color:var(--blueink);white-space:nowrap}
@@ -137,9 +146,15 @@ a{color:var(--blueink)}
 
 <main>
   <section class="view on" id="v-now" aria-label="现在">
+    <div id="chg" role="status" aria-live="polite"></div>
     <div id="modeBanner"></div>
     <div id="heroBox"></div>
     <div id="altBox"></div>
+    <div class="card" id="routeCard">
+      <div class="row2" style="align-items:baseline"><h3 style="margin:0">今天路线</h3><span class="small" style="text-align:right">编号和地图一致 · 点「先去」可改顺序</span></div>
+      <ol class="route" id="routeList"></ol>
+      <div id="missBox"></div>
+    </div>
     <div class="card">
       <h3 style="margin-top:0">今天的固定事项</h3>
       <ul class="fixed" id="fixedList"></ul>
@@ -155,9 +170,11 @@ a{color:var(--blueink)}
 
   <section class="view" id="v-map" aria-label="地图">
     <h1 id="mapTitle">地图</h1>
-    <p class="small">图钉位置来自 ThemeParks.wiki 的真实坐标（北在上）。颜色表示当前等待；红色虚线指向首选。点图钉看详情。</p>
-    <div class="legend"><span><i style="background:#1f9d55"></i>≤20 分</span><span><i style="background:#d49b00"></i>21–45</span><span><i style="background:#e0661a"></i>46–75</span><span><i style="background:#d33a2c"></i>&gt;75</span><span><i style="background:#8a93a8"></i>关闭/无数据</span><span><i style="background:#1747d1"></i>你的位置</span></div>
+    <p class="small">图钉位置来自 ThemeParks.wiki 的真实坐标（北在上）。红线：你 → 下一站；蓝色虚线：之后的路线顺序。点图钉看详情。</p>
+    <div class="legend"><span><i style="background:#1f9d55"></i>≤20 分</span><span><i style="background:#d49b00"></i>21–45</span><span><i style="background:#e0661a"></i>46–75</span><span><i style="background:#d33a2c"></i>&gt;75</span><span><i style="background:#8a93a8"></i>不在今天路线</span><span><i style="background:#1747d1"></i>你的位置</span></div>
     <div class="mapwrap" id="mapBox"></div>
+    <ol class="route" id="mapStops" aria-label="本园路线顺序"></ol>
+    <p class="small" id="mapNote"></p>
     <div class="row2" style="margin-top:10px">
       <button type="button" id="gpsBtn">用我的定位</button>
       <button type="button" id="otherParkBtn">看另一个园</button>
@@ -255,6 +272,11 @@ function totalDone(st,k){var n=0;for(var d in st.done)n+=st.done[d][k]||0;return
 function waitInfo(st,r){
   var L=st.live&&st.live[r.k],M=st.manual&&st.manual[r.k],now=st.absNow||0,best=null;
   function age(x){return x&&x.t?Math.round((now-x.t)/60000):999}
+  // 规划未来时段：超过 20 分钟后的等待用「1 月典型值 × 时段系数」估算（系数为经验估计）
+  if(st.plan0!=null&&st.now-st.plan0>20){
+    var cl=!!(L&&L.closed&&age(L)<=15)||!!(M&&M.closed&&age(M)<=180),rn=!!(st.rain&&!r.indoor);
+    return {src:'est',v:Math.max(5,Math.round(r.typ*hourF(st.now)/5)*5),closed:cl||rn,rain:rn,age:null};
+  }
   if(L&&age(L)<=15)best={src:'live',v:L.standby,sr:L.sr,srOpen:L.srOpen,closed:L.closed,age:age(L)};
   else if(M&&age(M)<=45)best={src:'manual',v:M.standby,closed:M.closed,srOpen:M.srOpen,age:age(M)};
   else if(L&&age(L)<180)best={src:'stale',v:L.standby,sr:L.sr,srOpen:L.srOpen,closed:L.closed,age:age(L)};
@@ -319,11 +341,14 @@ function evaluate(st,r){
   if(w.src!=='typ'&&queue==='standby'&&w.v<r.typ*0.8)reasons.unshift('现在 '+w.v+' 分，比它 1 月平时（约 '+r.typ+' 分）低 '+Math.round((1-w.v/r.typ)*100)+'%');
   if(queue==='standby'&&w.v>r.typ*1.3&&w.src!=='typ')reasons.push('比平时（约 '+r.typ+' 分）长，能等就晚点再来');
   if(st.rain&&r.indoor){boost+=30;reasons.push('下雨：室内项目优先');}
-  if(r.k==='minecart'||r.k==='mariokart'){ if(now<open+150)boost+=15; }
+  if(r.k==='minecart'||r.k==='mariokart'){ if(now<open+150)boost+=(r.k==='mariokart'?70:15); }
+  if(r.k==='velo'&&d==='d2'&&dn===2&&now<DUSK)return {r:r,blocked:'later',at:DUSK,why:'第 3 遍留给夜骑'};
   if(r.k==='velo'&&d==='d2'&&dn===2&&now>=DUSK){boost+=15;reasons.push('第 3 遍留给夜骑：贴着湖面灯光翻滚');}
   if(cross)reasons.push('在'+PARKS[r.p].zh+'：先坐霍格沃茨特快过去（含排队约 '+cross+' 分）');
   if(r.wet&&now<11*60){boost-=20}
-  var score=pw*remF*ratio-(eff+walk)+boost-(cross?50:0);
+  // 必玩项目早晚都得排，只罚「比平时更长」的那部分；其他项目按实际排队时间扣分
+  var waitCost=(r.prio==='must'&&!isOpt)?Math.max(0,eff-r.typ*0.7):eff;
+  var score=pw*remF*ratio-(waitCost+walk)+boost-(cross?50:0);
   if(isOpt){reasons.push('可选加分项，排不上也不影响');}
   else if(remaining>0)reasons.push((r.prio==='must'?'必玩':'想玩')+'，今天还差 '+remaining+' 次');
   if(forced)score+=1000;
@@ -339,6 +364,7 @@ function evalShow(st,s){
   var d=st.day;var need=(s.day&&s.day[d])||0;
   if(s.carry===d&&doneOf(st,'d1',s.k)===0)need=1;
   if(!need||doneOf(st,d,s.k)>=need)return null;
+  if(st.skip&&st.skip[s.k]&&st.skip[s.k]>st.now)return {s:s,blocked:'skip'};
   var nx=nextShowtimes(st,s),walk=walkMin(st.pos,s.ll),cross=0;
   if(s.p!==st.park&&PARKS[s.p].station&&PARKS[st.park].station){cross=walkMin(st.pos,PARKS[st.park].station)+TRAIN.typ+5+walkMin(PARKS[s.p].station,s.ll);walk=cross;}
   var t=null;for(var i=0;i<nx.length;i++){if(nx[i]-st.now>=walk+10){t=nx[i];break}}
@@ -368,6 +394,49 @@ function recommend(st){
     out.forEach(function(e){e.preopen=true});
   }
   return {items:out.slice(0,3),all:out,later:later,tight:tight,need:Math.round(need),left:left};
+}
+function hourF(t){var h=t/60;return h<10?0.6:h<12?0.9:h<17?1.15:h<19?0.95:0.75}
+function keyOf(e){return e.kind==='show'?e.s.k:e.r.k}
+// 全天路线：从现在模拟到闭园，每一步复用 recommend 的打分和硬规则
+function planDay(st0){
+  var H=st0.hours,cp=JSON.parse(JSON.stringify({done:st0.done,skip:st0.skip||{}}));
+  var S2=Object.assign({},st0,{done:cp.done,skip:cp.skip});
+  if(S2.now<H.open)S2.now=H.open;
+  S2.plan0=S2.now;
+  var stops=[],guard=0,pin=st0.pin||null,seq=0;
+  while(guard++<90&&S2.now<H.close){
+    var rec=recommend(S2),pick=null,pinned=false;
+    if(pin){
+      for(var i=0;i<rec.all.length;i++)if(keyOf(rec.all[i])===pin){pick=rec.all[i];break}
+      if(!pick){var rr=rideById(pin);if(rr&&target(rr,S2.day)+optional(rr,S2.day)>doneOf(S2,S2.day,pin)){var sv=S2.skip[pin];delete S2.skip[pin];var ev=evaluate(S2,rr);if(ev&&!ev.blocked)pick=ev;S2.skip[pin]=sv;if(sv==null)delete S2.skip[pin];}}
+      if(pick)pinned=true;pin=null;
+    }
+    if(!pick){
+      var win=null;rec.later.forEach(function(x){if(x.blocked==='later'&&x.r&&x.r.prio==='must'&&x.at>S2.now&&(win==null||x.at<win))win=x.at});
+      for(var j=0;j<rec.all.length;j++){var e=rec.all[j];
+        var fin=e.kind==='show'?e.t+e.s.len:S2.now+e.walk+e.wait+e.r.dur;
+        if(win!=null&&e.score<900&&fin>win+15)continue;
+        pick=e;break}
+    }
+    if(!pick){
+      var nxt=null;rec.later.forEach(function(x){var a=x.at!=null?x.at:x.until;if(a!=null&&a>S2.now&&(nxt==null||a<nxt))nxt=a});
+      if(nxt==null||nxt>=H.close)break;S2.now=nxt;continue;
+    }
+    if(pick.kind==='show'){
+      seq++;stops.push({seq:seq,kind:'show',k:pick.s.k,p:pick.s.p,ll:pick.s.ll,zh:pick.s.zh,eta:pick.t-20,start:pick.t,e:pick,pinned:pinned});
+      S2.now=pick.t+pick.s.len+2;S2.pos=pick.s.ll;S2.park=pick.s.p;
+    } else {
+      if(pick.cross){stops.push({kind:'train',from:S2.park,to:pick.r.p,eta:S2.now,ll:PARKS[S2.park].station});}
+      seq++;var eta=S2.now+pick.walk;
+      stops.push({seq:seq,kind:'ride',k:pick.r.k,p:pick.r.p,ll:pick.r.ll,zh:pick.r.zh,eta:eta,queue:pick.queue,wait:pick.wait,e:pick,pinned:pinned,isOpt:pick.isOpt});
+      S2.now=eta+pick.wait+pick.r.dur+2;S2.pos=pick.r.ll;S2.park=pick.r.p;
+    }
+    S2.done[S2.day]=S2.done[S2.day]||{};S2.done[S2.day][pick.kind==='show'?pick.s.k:pick.r.k]=(S2.done[S2.day][pick.kind==='show'?pick.s.k:pick.r.k]||0)+1;
+  }
+  var miss=[];var day=dayById(S2.day);
+  RIDES.forEach(function(r){if(day.parks.indexOf(r.p)<0)return;var rem=target(r,S2.day)-doneOf(S2,S2.day,r.k);if(rem>0)miss.push({k:r.k,zh:r.zh,n:rem,prio:r.prio})});
+  SHOWS.forEach(function(s){if(day.parks.indexOf(s.p)<0)return;var need=(s.day&&s.day[S2.day])||0;if(need>doneOf(S2,S2.day,s.k))miss.push({k:s.k,zh:s.zh,n:1,prio:s.prio})});
+  return {stops:stops,miss:miss,end:S2.now};
 }
 /*ENGINE-END*/
 
@@ -411,7 +480,7 @@ function refresh(manual){
     var ok=res.slice(0,parks.length).filter(function(x){return x.status==='fulfilled'});
     if(ok.length){net.state='live';net.src=ok.map(function(x){return x.value}).indexOf('qt')>=0?'qt':'tpw';net.last=Date.now();net.err=null}
     else{net.state='blocked';net.err=res[0].reason&&res[0].reason.message}
-    save();renderAll();
+    if(!CHG)CHG='实时等待有变化';save();renderAll();
   });
 }
 
@@ -419,20 +488,23 @@ function refresh(manual){
 var $=function(id){return document.getElementById(id)};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 var VIEW='now',mapPark=null;
-function buildState(){
+var SNAP={},CHG=null,LAST=null,CHGT=null;
+// 规划用的等待：变化不到 15 分钟沿用上次的值，避免路线来回跳
+function snapLive(){var out={};RIDES.forEach(function(r){var c=S.cache[r.k];if(!c)return;var o=SNAP[r.k];if(!o||!!o.closed!==!!c.closed||Math.abs((c.standby||0)-(o.standby||0))>=15)SNAP[r.k]=Object.assign({},c);out[r.k]=Object.assign({},SNAP[r.k],{t:c.t})});return out}
+function buildState(raw){
   var cd=curDay(),d=cd.d,n=parkNow(),day=dayById(d);
   var park=d==='d3'?'epic':(S.park[d]||'ioa');
   var pos=S.pos&&S.pos.park===park?S.pos.ll:PARKS[park].gate;
-  var live={};RIDES.forEach(function(r){if(S.cache[r.k])live[r.k]=S.cache[r.k]});
+  var live={};if(raw){RIDES.forEach(function(r){if(S.cache[r.k])live[r.k]=S.cache[r.k]})}else live=snapLive();
   var liveShows={};SHOWS.forEach(function(s){var c=S.cacheShows[s.k];if(c&&n.abs-c.t<6*3600000)liveShows[s.k]=c.list});
   var mock=null;if(S.test.on&&S.test.mock){mock={};RIDES.forEach(function(r,i){var h=n.min/60,f=h<10?0.5:h<12?0.9:h<17?1.15:h<19?0.95:0.7;mock[r.k]=Math.max(5,Math.round(r.typ*f*(0.8+((i*37)%40)/100)/5)*5)})}
   var tw=S.cache['train_'+park]&&n.abs-S.cache['train_'+park].t<15*60000?S.cache['train_'+park].standby:null;
-  return {day:d,auto:cd.auto,now:n.min,absNow:n.abs,date:n.date,park:park,pos:pos,hours:hoursFor(d),done:S.done,live:live,manual:S.manual,mock:mock,skip:S.skip,rain:S.test.rain,liveShows:liveShows,trainWait:tw};
+  return {day:d,auto:cd.auto,now:n.min,absNow:n.abs,date:n.date,park:park,pos:pos,hours:hoursFor(d),done:S.done,live:live,manual:S.manual,mock:mock,skip:S.skip,rain:S.test.rain,liveShows:liveShows,trainWait:tw,pin:S.pin||null};
 }
 function wcls(v,closed,stale){if(closed||v==null)return 'w-x';var c=v<=20?'w-g':v<=45?'w-a':v<=75?'w-o':'w-r';return c+(stale?' stale':'')}
 function wcol(v,closed){if(closed||v==null)return '#8a93a8';return v<=20?'#1f9d55':v<=45?'#d49b00':v<=75?'#e0661a':'#d33a2c'}
 function qchip(q){return q==='express'?'<span class="chip q-express">Express 速通</span>':q==='sr'?'<span class="chip q-sr">Single Rider · 会分开坐</span>':'<span class="chip q-standby">普通队</span>'}
-function srcTxt(src,age){return src==='live'?'实时 · '+(age<1?'刚刚':age+' 分钟前'):src==='manual'?'手动 · '+(age<1?'刚刚':age+' 分钟前'):src==='stale'?'过期数据 · '+age+' 分钟前':src==='mock'?'模拟数据（测试）':'1 月典型值（无实时数据）'}
+function srcTxt(src,age){return src==='live'?'实时 · '+(age<1?'刚刚':age+' 分钟前'):src==='manual'?'手动 · '+(age<1?'刚刚':age+' 分钟前'):src==='stale'?'过期数据 · '+age+' 分钟前':src==='mock'?'模拟数据（测试）':src==='est'?'按时段估算':'1 月典型值（无实时数据）'}
 
 function renderStatus(){
   var st=buildState(),b=$('dstat');
@@ -453,7 +525,7 @@ function renderSegs(){
   $('parkSeg').innerHTML=day.parks.length>1?'<span class="left" style="align-self:center">我在：</span>'+day.parks.map(function(p){return '<button type="button" data-park="'+p+'" aria-pressed="'+(p===st.park)+'">'+PARKS[p].zh+'</button>'}).join(''):'';
 }
 function renderNow(){
-  var st=buildState(),rec=recommend(st),day=dayById(st.day);
+  var st=buildState(),rec=recommend(st),day=dayById(st.day),plan=planDay(st),raw=buildState(true);
   var mb='';
   if(!st.auto)mb+='<div class="banner blue">今天不是园日，正在预览 <b>'+esc(day.zh)+'</b>。到了奥兰多会按当地日期自动切换。想演练某个时刻：设置 → 测试模式。</div>';
   if(S.test.on)mb+='<div class="banner">测试模式：时钟 '+esc(S.test.date)+' '+esc(S.test.time)+(S.test.rain?' · 下雨':'')+(S.test.mock?' · 等待为<b>模拟数据</b>':'')+'。到园区前记得关掉。</div>';
@@ -462,10 +534,13 @@ function renderNow(){
   $('modeBanner').innerHTML=mb;
   var hb='';
   if(rec.closed)hb='<div class="card hero"><div class="lbl">已闭园</div><div class="name">今天辛苦了</div><p>进度见下方，没完成的项目在「清单」里一目了然。</p></div>';
-  else if(!rec.items.length)hb='<div class="card hero"><div class="lbl">现在</div><div class="name">今天的目标都完成了</div><p>剩下时间自由刷。下面「稍后」里还有时间窗没到的项目。</p></div>';
-  else{var e=rec.items[0];hb=heroCard(e,st,true)}
+  var first=null;for(var fi=0;fi<plan.stops.length;fi++)if(plan.stops[fi].kind!=='train'){first=plan.stops[fi];break}
+  var heroKey=null;
+  if(!rec.closed&&first){var e0=first.e;e0.preopen=st.now<st.hours.open;if(first.pinned&&e0.reasons.indexOf('你手动指定先去这里')<0)e0.reasons.unshift('你手动指定先去这里');if(first.eta>st.now+20&&!e0.preopen)e0.reasons.unshift('现在没有更合适的，预计 '+hm(first.eta)+' 到这一站');hb=heroCard(e0,st,true);heroKey=first.k}
+  else if(!rec.closed)hb='<div class="card hero"><div class="lbl">现在</div><div class="name">今天的目标都完成了</div><p>剩下时间自由刷。下面「固定事项」里还有时间窗没到的项目。</p></div>';
   $('heroBox').innerHTML=hb;
-  $('altBox').innerHTML=rec.items.slice(1).map(function(e,i){return altCard(e,i+1)}).join('');
+  $('altBox').innerHTML=rec.items.filter(function(e){return keyOf(e)!==heroKey}).slice(0,2).map(function(e,i){return altCard(e,i+1)}).join('');
+  renderRoute(st,plan);
   // 固定事项
   var fx=[];
   rec.later.forEach(function(x){if(x.blocked==='later')fx.push({t:x.at,txt:x.r.zh+'：'+x.why});else if(x.kind==='show'&&x.at)fx.push({t:x.at,txt:x.s.zh+'：'+x.why});else if(x.blocked==='skip')fx.push({t:x.until,txt:x.r.zh+'：你点了「先跳过」，到点再推荐'});else if(x.blocked==='defer')fx.push({t:null,txt:x.r.zh+'：'+x.why});else if(x.blocked==='rain')fx.push({t:null,txt:x.r.zh+'：下雨停运，雨停后队最短'});else if(x.blocked==='closed')fx.push({t:null,txt:x.r.zh+'：目前关闭'})});
@@ -478,9 +553,34 @@ function renderNow(){
   $('progTxt').textContent=dn+' / '+tot+' 项次（含表演，不含可选）';$('progBar').style.width=(tot?Math.round(dn/tot*100):0)+'%';
   // 等待列表
   var rows=RIDES.filter(function(r){return day.parks.indexOf(r.p)>=0}).sort(function(a,b){return (a.p===st.park?0:1)-(b.p===st.park?0:1)});
-  $('waitList').innerHTML=rows.map(function(r){var w=waitInfo(st,r),t=target(r,st.day),o=optional(r,st.day),dd=doneOf(st,st.day,r.k);
+  $('waitList').innerHTML=rows.map(function(r){var w=waitInfo(raw,r),t=target(r,st.day),o=optional(r,st.day),dd=doneOf(st,st.day,r.k);
     return '<li><div><b>'+esc(r.zh)+'</b>'+(t||o?' <span class="small">'+dd+'/'+t+(o?'+'+o:'')+'</span>':' <span class="small">今天不在计划</span>')+'<br><span class="src">'+PARKS[r.p].zh+' · '+esc(srcTxt(w.src,w.age))+(w.srOpen===true?' · SR 开':'')+'</span></div><button type="button" class="'+wcls(w.v,w.closed,w.src==='stale'||w.src==='typ')+'" data-wait="'+r.k+'" aria-label="更新'+esc(r.zh)+'等待">'+(w.closed?(w.rain?'雨停':'关'):esc(w.v))+'</button></li>'}).join('');
   $('attrib').innerHTML=net.src==='qt'?'Powered by <a href="https://queue-times.com/" target="_blank" rel="noopener">Queue-Times.com</a>':net.state==='live'?'等待数据：<a href="https://themeparks.wiki/" target="_blank" rel="noopener">ThemeParks.wiki</a>，约每 5 分钟刷新。':'';
+}
+function stopName(x){return x.kind==='train'?'霍格沃茨特快 → '+PARKS[x.to].zh:x.zh}
+function renderRoute(st,plan){
+  var firstSeen=false;
+  $('routeList').innerHTML=plan.stops.length?plan.stops.map(function(x){
+    if(x.kind==='train')return '<li class="train"><span class="no" aria-hidden="true">🚆</span><span class="t">'+hm(x.eta)+'</span><span>'+esc(stopName(x))+'<br><span class="small">'+esc(PARKS[x.from].stationName)+' 上车</span></span><span></span></li>';
+    var nx=!firstSeen;firstSeen=true;
+    var chip=x.kind==='show'?'<span class="chip q-show">表演 '+hm(x.start)+'</span>':qchip(x.queue)+'<span class="chip">约 '+x.wait+' 分</span>';
+    return '<li class="'+(nx?'next':'')+'"><span class="no">'+x.seq+'</span><span class="t">'+hm(x.eta)+'</span><span><span class="nm">'+esc(x.zh)+'</span>'+(x.pinned?' <span class="tag t-must">手动</span>':'')+(x.isOpt?' <span class="tag t-opt">可选</span>':'')+'<br><span class="chips" style="margin:2px 0 0">'+chip+'<span class="chip">'+PARKS[x.p].zh+'</span></span></span>'+(nx?'<span class="small">下一站</span>':'<button type="button" data-first="'+x.k+'" aria-label="先去'+esc(x.zh)+'">先去</button>')+'</li>'}).join(''):'<li class="empty">今天剩下的目标都排完了</li>';
+  $('missBox').innerHTML=plan.miss.length?'<p class="small" style="margin-top:10px"><b>按现在的估算今天可能排不上：</b>'+plan.miss.map(function(m){return esc(m.zh)+(m.n>1?' ×'+m.n:'')}).join('、')+'。点「跳过」或排队变短后会重新排。</p>':'';
+  // 路线变化说明
+  var order=plan.stops.filter(function(x){return x.kind!=='train'}).map(function(x){return x.k});
+  if(CHG&&LAST){var msg=diffMsg(LAST,order,CHG);if(!msg){$('chg').innerHTML=''}if(msg){$('chg').innerHTML='<div class="banner blue">'+esc(msg)+'</div>';clearTimeout(CHGT);CHGT=setTimeout(function(){$('chg').innerHTML=''},10000)}}
+  CHG=null;LAST=order;
+}
+function diffMsg(a,b,why){
+  var raw0=why;if(why==='done')why='刚玩完一项';
+  function nm(k){var r=rideById(k)||showById(k);return r?r.zh.split(' ')[0]:k}
+  if(!b.length)return '路线已调整：今天剩下的目标都排完了';
+  for(var q=0;q<Math.min(a.length,8);q++){var ak=a[q];if(b.indexOf(ak)<0&&!(raw0==='done'&&q===0))return '路线已调整：'+nm(ak)+' 移出今天路线（'+why+'）'}
+  if(a[0]!==b[0]&&a.indexOf(b[0])<0&&raw0!=='done')return '路线已调整：下一站换成 '+nm(b[0])+'（'+why+'）';
+  for(var i=0;i<Math.min(b.length,8);i++){var k=b[i],j=a.indexOf(k);
+    if(j>=0&&Math.abs(j-i)>=2)return '路线已调整：'+nm(k)+' 从第 '+(j+1)+' 站'+(i<j?'提前':'推后')+'到第 '+(i+1)+' 站（'+why+'）';}
+  if(a[0]!==b[0]&&raw0!=='done')return '路线已调整：下一站换成 '+nm(b[0])+'（'+why+'）';
+  return null;
 }
 function heroCard(e,st){
   var pre=e.preopen?'开园前 · 到门口后第一站':'现在去';
@@ -494,45 +594,68 @@ function altCard(e,i){
 }
 
 function renderMap(){
-  var st=buildState(),p=mapPark||st.park,P=PARKS[p];
+  var st=buildState(),raw=buildState(true),p=mapPark||st.park,P=PARKS[p],plan=planDay(st);
   $('mapTitle').textContent=P.zh+' · '+P.en;
   var day=dayById(st.day);$('otherParkBtn').style.display=day.parks.length>1?'':'none';
-  var pts=RIDES.filter(function(r){return r.p===p}).map(function(r){return {r:r,ll:r.ll}}).concat(SHOWS.filter(function(s){return s.p===p}).map(function(s){return {s:s,ll:s.ll}}));
+  // 每个项目在路线里的编号与时间
+  var seqs={},nextK=null,parkStops=[];
+  plan.stops.forEach(function(x){if(x.kind==='train'){if(x.from===p)parkStops.push({train:true,ll:x.ll,eta:x.eta,to:x.to});if(x.to===p)parkStops.push({train:true,arrive:true,ll:PARKS[p].station,eta:x.eta+15,from:x.from});return}
+    if(!nextK)nextK=x.k;(seqs[x.k]=seqs[x.k]||[]).push(x);if(x.p===p)parkStops.push(x)});
+  var pts=RIDES.filter(function(r){return r.p===p}).map(function(r){return {r:r,k:r.k,ll:r.ll}}).concat(SHOWS.filter(function(s){return s.p===p}).map(function(s){return {s:s,k:s.k,ll:s.ll}}));
   var all=pts.map(function(x){return x.ll}).concat([P.gate]);if(P.station)all.push(P.station);
-  var me=(S.pos&&S.pos.park===p)?S.pos.ll:(p===st.park?st.pos:null);if(me&&dist(me,P.gate)<1500)all.push(me);
+  var me=(S.pos&&S.pos.park===p)?S.pos.ll:(p===st.park?st.pos:null);if(me&&dist(me,P.gate)<1500)all.push(me);else me=null;
   var la=all.map(function(a){return a[0]}),lo=all.map(function(a){return a[1]});
   var minLa=Math.min.apply(0,la),maxLa=Math.max.apply(0,la),minLo=Math.min.apply(0,lo),maxLo=Math.max.apply(0,lo);
-  var W=Math.max(300,Math.min(720,$('mapBox').clientWidth||360)),padX=W<480?62:90,padY=40;
+  var W=Math.max(300,Math.min(720,$('mapBox').clientWidth||360)),padX=W<480?64:92,padY=44;
   var kx=Math.cos(minLa*Math.PI/180),sx=(maxLo-minLo)*kx,sy=(maxLa-minLa),sc=(W-2*padX)/Math.max(sx,0.0001);
   var H=Math.round(sy*sc+2*padY);if(H>W*1.5){sc=(W*1.5-2*padY)/sy;H=Math.round(W*1.5)}
   var offX=(W-sx*sc)/2;
   function X(ll){return offX+(ll[1]-minLo)*kx*sc}function Y(ll){return H-padY-(ll[0]-minLa)*sc}
-  var rec=p===st.park?recommend(st):{items:[]},rank={};rec.items.forEach(function(e,i){rank[e.kind==='show'?e.s.k:e.r.k]=i+1});
-  var g='<svg width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+esc(P.zh)+'真实坐标地图"><rect width="'+W+'" height="'+H+'" fill="var(--panel2)"/>';
+  // 图钉位置：重叠时推开
+  var placed=[];pts.forEach(function(x){var cx=X(x.ll),cy=Y(x.ll);for(var it=0;it<12;it++){var mv=false;placed.forEach(function(q){var dx=cx-q[0],dy=cy-q[1],dd=Math.sqrt(dx*dx+dy*dy);if(dd<36){var k=(36-dd)/(dd||1);if(!dd){dx=1;dy=0}cx+=dx*k;cy+=dy*k;mv=true}});if(!mv)break}x.px=[cx,cy];placed.push([cx,cy])});
+  var PX={};pts.forEach(function(x){PX[x.k]=x.px});
+  var g='<svg width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+esc(P.zh)+'今天路线地图"><rect width="'+W+'" height="'+H+'" fill="var(--panel2)"/>';
   var m100=100*sc*(180/Math.PI/6371000);g+='<line x1="12" y1="'+(H-12)+'" x2="'+(12+m100)+'" y2="'+(H-12)+'" stroke="var(--muted)" stroke-width="3"/><text x="12" y="'+(H-18)+'" font-size="13" fill="var(--muted)">100 米</text>';
   g+='<text x="'+(W-10)+'" y="20" text-anchor="end" font-size="13" font-weight="800" fill="var(--muted)">北 ↑</text>';
-  if(rec.items[0]&&me){var t=rec.items[0],ll=t.kind==='show'?t.s.ll:t.r.ll;if((t.kind==='show'?t.s.p:t.r.p)===p)g+='<line x1="'+X(me)+'" y1="'+Y(me)+'" x2="'+X(ll)+'" y2="'+Y(ll)+'" stroke="#ff5a4e" stroke-width="4" stroke-dasharray="9 7"/>'}
-  var placed=[];pts.forEach(function(x){var cx=X(x.ll),cy=Y(x.ll);for(var it=0;it<12;it++){var moved=false;placed.forEach(function(q){var dx=cx-q[0],dy=cy-q[1],dd=Math.sqrt(dx*dx+dy*dy);if(dd<34){var k=(34-dd)/(dd||1);if(!dd){dx=1;dy=0}cx+=dx*k;cy+=dy*k;moved=true}});if(!moved)break}x.px=[cx,cy];placed.push([cx,cy])});
+  // 路线连线：我 → 下一站实线，之后虚线
+  var path=[];if(me&&p===st.park)path.push(me.slice?[X(me),Y(me)]:null);
+  parkStops.forEach(function(x){path.push(x.train?[X(x.ll),Y(x.ll)]:PX[x.k])});
+  for(var i=1;i<path.length;i++){if(!path[i-1]||!path[i])continue;var solid=(i===1&&me&&p===st.park);
+    g+='<line x1="'+path[i-1][0]+'" y1="'+path[i-1][1]+'" x2="'+path[i][0]+'" y2="'+path[i][1]+'" stroke="'+(solid?'#ff5a4e':'#1747d1')+'" stroke-width="'+(solid?5:3)+'" stroke-linecap="round" '+(solid?'':'stroke-dasharray="7 7" opacity=".7"')+'/>'}
   var boxes=[];function hit(b){for(var i=0;i<boxes.length;i++){var c=boxes[i];if(b[0]<c[2]&&b[2]>c[0]&&b[1]<c[3]&&b[3]>c[1])return true}return b[0]<2||b[2]>W-2||b[1]<2||b[3]>H-2}
   function mark(cx,cy,txt,fill,fg){var w=txt.length*13+14;boxes.push([cx-w/2,cy-12,cx+w/2,cy+12]);return '<rect x="'+(cx-w/2)+'" y="'+(cy-12)+'" width="'+w+'" height="24" rx="6" fill="'+fill+'" stroke="var(--line)"/><text x="'+cx+'" y="'+(cy+5)+'" text-anchor="middle" font-size="13" font-weight="800" fill="'+fg+'">'+txt+'</text>'}
   g+=mark(X(P.gate),Y(P.gate)-22,'入口（大致）','var(--panel)','var(--ink)');
-  if(P.station)g+=mark(X(P.station),Y(P.station)-24,'火车站','#1747d1','#fff')+'<circle cx="'+X(P.station)+'" cy="'+Y(P.station)+'" r="5" fill="#1747d1"/>';
-  pts.forEach(function(x){var r0=(x.r&&rank[x.r.k])||(x.s&&rank[x.s.k])?18:15;boxes.push([x.px[0]-r0,x.px[1]-r0,x.px[0]+r0,x.px[1]+r0])});
+  if(P.station)g+=mark(X(P.station),Y(P.station)-24,'🚆 火车站','#1747d1','#fff')+'<circle cx="'+X(P.station)+'" cy="'+Y(P.station)+'" r="5" fill="#1747d1"/>';
+  pts.forEach(function(x){var r0=seqs[x.k]?17:9;boxes.push([x.px[0]-r0,x.px[1]-r0,x.px[0]+r0,x.px[1]+r0])});
+  // 先画计划外的小点，再画路线站，最后画下一站
+  var order=pts.slice().sort(function(a,b){var sa=seqs[a.k]?(a.k===nextK?2:1):0,sb=seqs[b.k]?(b.k===nextK?2:1):0;return sa-sb});
   var labels='',pins='';
-  pts.sort(function(a,b){var ka=a.r?a.r.k:a.s.k,kb=b.r?b.r.k:b.s.k;return (rank[ka]||9)-(rank[kb]||9)});
-  pts.forEach(function(x){
-    var key=x.r?x.r.k:x.s.k,cx=x.px[0],cy=x.px[1],lab=x.r?x.r.zh.replace(/ .*/,''):x.s.zh.split(' ')[0];
-    var fill,txt;if(x.r){var w=waitInfo(st,x.r);fill=wcol(w.v,w.closed);txt=w.closed?'关':String(w.v)}else{fill='#c8281d';txt='秀'}
-    var rk=rank[key],r0=rk?18:15,inPlan=x.r?(target(x.r,st.day)+optional(x.r,st.day)>0):!!(x.s.day&&x.s.day[st.day]);
-    lab=(rk?rk+' ':'')+lab;var lw=lab.length*13.5+4,cand=[[cx+r0+4,cy-9,'start'],[cx-r0-4-lw,cy-9,'end'],[cx-lw/2,cy+r0+2,'middle'],[cx-lw/2,cy-r0-20,'middle']];
-    for(var i=0;i<cand.length;i++){var c=cand[i],bx=[c[0],c[1],c[0]+lw,c[1]+18];if(!hit(bx)){boxes.push(bx);var tx=c[2]==='start'?c[0]:c[2]==='end'?c[0]+lw:c[0]+lw/2;labels+='<text x="'+tx+'" y="'+(c[1]+14)+'" text-anchor="'+c[2]+'" font-size="13" font-weight="800" fill="var(--ink)" opacity="'+(inPlan?1:.6)+'" paint-order="stroke" stroke="var(--panel2)" stroke-width="4">'+esc(lab)+'</text>';break}}
-    pins+='<g data-pin="'+key+'" role="button" tabindex="0" aria-label="'+esc(lab)+'" style="cursor:pointer;opacity:'+(inPlan?1:.5)+'"><circle cx="'+cx+'" cy="'+cy+'" r="22" fill="transparent"/>'+(rk?'<circle cx="'+cx+'" cy="'+cy+'" r="'+(r0+5)+'" fill="none" stroke="#ff5a4e" stroke-width="3"/>':'')+'<circle cx="'+cx+'" cy="'+cy+'" r="'+r0+'" fill="'+fill+'" stroke="#fff" stroke-width="2.5"/><text x="'+cx+'" y="'+(cy+4.5)+'" text-anchor="middle" font-size="'+(txt.length>2?11:13)+'" font-weight="900" fill="#fff">'+esc(txt)+'</text></g>';
+  order.slice().reverse().forEach(function(x){
+    var cx=x.px[0],cy=x.px[1],nm=(x.r?x.r.zh:x.s.zh).split(' ')[0],sq=seqs[x.k],isNext=x.k===nextK;
+    var tgt=x.r?target(x.r,st.day)+optional(x.r,st.day):((x.s.day&&x.s.day[st.day])||0),dn=doneOf(st,st.day,x.k),doneAll=tgt>0&&dn>=tgt&&!sq;
+    var lab;if(sq)lab=nm+' '+sq.map(function(q){return hm(q.kind==='show'?q.start:q.eta)}).join('/');else if(doneAll)lab=nm+' ✓';else lab=null;
+    if(lab){var lw=lab.length*11+6,cand=[[cx+20,cy-9,'start'],[cx-20-lw,cy-9,'end'],[cx-lw/2,cy+20,'middle'],[cx-lw/2,cy-38,'middle']];
+      for(var i=0;i<cand.length;i++){var c=cand[i],bx=[c[0],c[1],c[0]+lw,c[1]+18];if(!hit(bx)){boxes.push(bx);var tx=c[2]==='start'?c[0]:c[2]==='end'?c[0]+lw:c[0]+lw/2;labels+='<text x="'+tx+'" y="'+(c[1]+14)+'" text-anchor="'+c[2]+'" font-size="13" font-weight="'+(isNext?900:700)+'" fill="'+(doneAll?'var(--muted)':'var(--ink)')+'" paint-order="stroke" stroke="var(--panel2)" stroke-width="4">'+esc(lab)+'</text>';break}}}
+  });
+  order.forEach(function(x){
+    var cx=x.px[0],cy=x.px[1],sq=seqs[x.k],isNext=x.k===nextK,nm=(x.r?x.r.zh:x.s.zh).split(' ')[0];
+    var tgt=x.r?target(x.r,st.day)+optional(x.r,st.day):((x.s.day&&x.s.day[st.day])||0),dn=doneOf(st,st.day,x.k),doneAll=tgt>0&&dn>=tgt&&!sq;
+    var w=x.r?waitInfo(raw,x.r):null,fill=sq?(x.r?wcol(w.v,w.closed):'#c8281d'):'#8a93a8';
+    var inner=sq?sq.map(function(q){return q.seq}).join('·'):(doneAll?'✓':'');
+    var r0=sq?(inner.length>2?20:17):(doneAll?11:7);
+    pins+='<g data-pin="'+x.k+'" role="button" tabindex="0" aria-label="'+esc(nm+(sq?' 第 '+inner+' 站':''))+'" style="cursor:pointer"><circle cx="'+cx+'" cy="'+cy+'" r="22" fill="transparent"/>'+(isNext?'<circle cx="'+cx+'" cy="'+cy+'" r="'+(r0+6)+'" fill="none" stroke="#ff5a4e" stroke-width="4"/>':'')+'<circle cx="'+cx+'" cy="'+cy+'" r="'+r0+'" fill="'+fill+'" stroke="#fff" stroke-width="2.5" opacity="'+(sq||doneAll?1:.6)+'"/>'+(inner?'<text x="'+cx+'" y="'+(cy+4.5)+'" text-anchor="middle" font-size="'+(inner.length>3?10:inner.length>2?11:13)+'" font-weight="900" fill="#fff">'+esc(inner)+'</text>':'')+'</g>';
   });
   g+=labels+pins;
-  if(me&&dist(me,P.gate)<1500)g+='<circle cx="'+X(me)+'" cy="'+Y(me)+'" r="9" fill="#1747d1" stroke="#fff" stroke-width="3"/>';
+  if(me&&p===st.park)g+='<circle cx="'+X(me)+'" cy="'+Y(me)+'" r="9" fill="#1747d1" stroke="#fff" stroke-width="3"/>';
   $('mapBox').innerHTML=g+'</svg>';
+  // 另一个园的站点提示
+  var other=plan.stops.filter(function(x){return x.kind!=='train'&&x.p!==p});
+  var note='图钉里的数字＝今天第几站，旁边是预计时间；红圈是下一站，颜色是当前等待（灰色小点＝今天不在路线上）。';
+  if(other.length){var nums=other.map(function(x){return x.seq});note='第 '+nums.join('、')+' 站在'+PARKS[other[0].p].zh+'，点「看另一个园」切换。'+note}
+  $('mapNote').textContent=note;
+  $('mapStops').innerHTML=parkStops.map(function(x){if(x.train)return '<li class="train"><span class="no" aria-hidden="true">🚆</span><span class="t">'+hm(x.eta)+'</span><span>'+(x.arrive?'坐火车从'+PARKS[x.from].zh+'到站':'霍格沃茨特快 → '+PARKS[x.to].zh)+'</span><span></span></li>';return '<li class="'+(x.k===nextK&&x===seqs[x.k][0]?'next':'')+'"><span class="no">'+x.seq+'</span><span class="t">'+hm(x.kind==='show'?x.start:x.eta)+'</span><span class="nm">'+esc(x.zh.split(' ')[0])+'</span><span class="small">'+(x.kind==='show'?'表演':'约 '+x.wait+' 分')+'</span></li>'}).join('');
   var gps=S.pos&&S.pos.src==='gps';
-  $('gpsNote').textContent=gps?'蓝点来自你的定位（'+Math.round((Date.now()-S.pos.t)/60000)+' 分钟前）。':'蓝点是你最后玩完的项目位置（没有就是入口）。点「用我的定位」可换成实时位置。名字被挤掉的图钉，点一下看详情。';
+  $('gpsNote').textContent=gps?'蓝点来自你的定位（'+Math.round((Date.now()-S.pos.t)/60000)+' 分钟前）。':'蓝点是你最后玩完的项目位置（没有就是入口）。点「用我的定位」可换成实时位置。';
 }
 function renderList(){
   var st=buildState(),h='';
@@ -630,28 +753,29 @@ function settingsSheet(){
 }
 
 // ===== 事件 =====
-function bump(d,k,n){S.done[d]=S.done[d]||{};S.done[d][k]=Math.max(0,(S.done[d][k]||0)+n);var r=rideById(k)||showById(k);if(n>0&&r){S.pos={park:r.p,ll:r.ll,t:Date.now(),src:'done'};if(d!=='d3'&&(d==='d1'||d==='d2'))S.park[d]=r.p}if(S.skip[k])delete S.skip[k];save();renderAll()}
+function bump(d,k,n){S.done[d]=S.done[d]||{};S.done[d][k]=Math.max(0,(S.done[d][k]||0)+n);var r=rideById(k)||showById(k);if(n>0&&r){S.pos={park:r.p,ll:r.ll,t:Date.now(),src:'done'};if(d!=='d3'&&(d==='d1'||d==='d2'))S.park[d]=r.p}if(S.skip[k])delete S.skip[k];if(n>0&&S.pin===k)S.pin=null;CHG=n>0?'done':'你撤销了一次记录';save();renderAll()}
 document.addEventListener('click',function(ev){
   var b=ev.target.closest('button,[data-pin]');if(!b)return;var st=buildState(),A=function(n){return b.getAttribute(n)};
   if(A('data-v')){VIEW=A('data-v');document.querySelectorAll('.tabbar button').forEach(function(x){x.setAttribute('aria-selected',String(x===b))});document.querySelectorAll('.view').forEach(function(v){v.classList.toggle('on',v.id==='v-'+VIEW)});if(VIEW==='map')mapPark=null;renderAll();window.scrollTo(0,0);return}
   if(A('data-day')){var dk=A('data-day');S.day=dk;mapPark=null;if(S.test.on){S.test.date=dayById(dk).date}else if(curDay().auto){S.dayPick={d:dk,date:parkNow().date}}save();renderAll();return}
   if(A('data-park')){S.park[st.day]=A('data-park');S.pos=null;save();renderAll();return}
   if(A('data-done')){bump(st.day,A('data-done'),1);closeSheet();return}
-  if(A('data-skip')){S.skip[A('data-skip')]=st.now+30;save();renderAll();return}
+  if(A('data-skip')){var sk=A('data-skip');S.skip[sk]=st.now+30;if(S.pin===sk)S.pin=null;CHG='你跳过了 '+((rideById(sk)||showById(sk)).zh.split(' ')[0]);save();renderAll();return}
+  if(A('data-first')){var fk=A('data-first');S.pin=fk;CHG='你指定先去 '+((rideById(fk)||showById(fk)).zh.split(' ')[0]);save();renderAll();window.scrollTo({top:0,behavior:'smooth'});return}
   if(A('data-train')){var p=A('data-train');S.park[st.day]=p;S.pos={park:p,ll:PARKS[p].station,t:Date.now(),src:'train'};S.done[st.day]['train']=(S.done[st.day]['train']||0)+1;save();renderAll();return}
   if(A('data-inc')){var a=A('data-inc').split(':');bump(a[0],a[1],1);return}
   if(A('data-dec')){var a2=A('data-dec').split(':');bump(a2[0],a2[1],-1);return}
   if(A('data-wait')){waitSheet(A('data-wait'));return}
   if(A('data-pin')){waitSheet(A('data-pin'));return}
-  if(A('data-setw')){var x=A('data-setw').split(':');S.manual[x[0]]=Object.assign({},S.manual[x[0]],{standby:+x[1],t:parkNow().abs,closed:false});save();closeSheet();renderAll();return}
-  if(A('data-setw-in')){var v=parseInt($('wIn').value,10);if(!(v>=0&&v<=300)){$('wIn').focus();return}var k=A('data-setw-in');S.manual[k]=Object.assign({},S.manual[k],{standby:v,t:parkNow().abs,closed:false});save();closeSheet();renderAll();return}
-  if(A('data-closed')){var k2=A('data-closed'),M=S.manual[k2]||{};S.manual[k2]=Object.assign({},M,{closed:!M.closed,t:parkNow().abs,standby:M.standby!=null?M.standby:rideById(k2).typ});save();closeSheet();renderAll();return}
+  if(A('data-setw')){var x=A('data-setw').split(':');S.manual[x[0]]=Object.assign({},S.manual[x[0]],{standby:+x[1],t:parkNow().abs,closed:false});CHG='你更新了 '+rideById(x[0]).zh.split(' ')[0]+' 的等待';save();closeSheet();renderAll();return}
+  if(A('data-setw-in')){var v=parseInt($('wIn').value,10);if(!(v>=0&&v<=300)){$('wIn').focus();return}var k=A('data-setw-in');S.manual[k]=Object.assign({},S.manual[k],{standby:v,t:parkNow().abs,closed:false});CHG='你更新了 '+rideById(k).zh.split(' ')[0]+' 的等待';save();closeSheet();renderAll();return}
+  if(A('data-closed')){var k2=A('data-closed'),M=S.manual[k2]||{};S.manual[k2]=Object.assign({},M,{closed:!M.closed,t:parkNow().abs,standby:M.standby!=null?M.standby:rideById(k2).typ});CHG=rideById(k2).zh.split(' ')[0]+(M.closed?' 重开了':' 关闭了');save();closeSheet();renderAll();return}
   if(A('data-sr')){var k3=A('data-sr'),M3=S.manual[k3]||{};S.manual[k3]=Object.assign({},M3,{srOpen:M3.srOpen===false?true:false,t:parkNow().abs,standby:M3.standby!=null?M3.standby:rideById(k3).typ});save();closeSheet();renderAll();return}
   if(A('data-close')){closeSheet();return}
   if(b.id==='gearBtn'){settingsSheet();return}
   if(b.id==='dstat'){refresh(true);return}
   if(b.id==='hSave'){var o=toMin($('hOpen').value||'09:00'),c=toMin($('hClose').value||'21:00');var p2=st.day==='d3'?'epic':st.park;S.hours[st.day+':'+p2]={open:o,close:c,manual:true};if(st.day!=='d3'){var other=dayById(st.day).parks.filter(function(q){return q!==p2})[0];if(!S.hours[st.day+':'+other]||!S.hours[st.day+':'+other].manual)S.hours[st.day+':'+other]={open:o,close:c,manual:true}}save();closeSheet();renderAll();return}
-  if(b.id==='tSave'){S.test={on:$('tOn').checked,rain:$('tRain').checked,mock:$('tMock').checked,date:$('tDate').value,time:$('tTime').value||'09:00'};if(S.test.on){var dd=DAYS.filter(function(x){return x.date===S.test.date})[0];if(dd)S.day=dd.k}save();closeSheet();renderAll();return}
+  if(b.id==='tSave'){S.test={on:$('tOn').checked,rain:$('tRain').checked,mock:$('tMock').checked,date:$('tDate').value,time:$('tTime').value||'09:00'};if(S.test.on){var dd=DAYS.filter(function(x){return x.date===S.test.date})[0];if(dd)S.day=dd.k}CHG=S.test.rain?'下雨模式':'测试设置变了';save();closeSheet();renderAll();return}
   if(b.id==='refreshBtn'){closeSheet();refresh(true);return}
   if(b.id==='resetBtn'){$('resetConfirm').innerHTML='<p>确定清空三天的完成记录、手动等待和跳过记录吗？测试设置保留。</p><button type="button" id="resetYes" class="primary" style="width:100%">确定清空</button>';return}
   if(b.id==='resetYes'){var t=S.test;S=blank();S.test=t;save();closeSheet();renderAll();return}
