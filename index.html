@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>环球三园实时导航</title>
+<style>
+/*
+VOICE: 园区里的随身调度员，一句话说清下一步，字大、对比强、单手能按
+IDEA: 乐园入口的等待时间大牌子 + 地铁线路图，一个首选、两个备选、一条线
+PICTURE: 首屏就是「下一步」大卡片：项目名、走哪条队、等待分钟数是全页最大的字
+COLOUR and TYPE: 环球蓝 #1747d1 做页眉色带，白色面板，珊瑚红 #ff5a4e 只给「现在去」；系统中文字体，四档字号
+LAYOUT: 顶部状态条 + 单列内容 + 底部固定四个标签，最宽 720px 居中
+*/
+:root{color-scheme:light dark;
+--bg:light-dark(#eef2fb,#0b1222);--panel:light-dark(#ffffff,#141e36);--panel2:light-dark(#f4f6fc,#1b2747);
+--ink:light-dark(#0e1a33,#eef3ff);--muted:light-dark(#4d5b78,#a9b6d3);--line:light-dark(#d6ddee,#2a3960);
+--blue:#1747d1;--blue2:light-dark(#e4ebff,#1d2f63);--blueink:light-dark(#1747d1,#9db6ff);
+--hot:#ff5a4e;--hotink:light-dark(#c8281d,#ff8a80);--hotbg:light-dark(#ffe9e6,#3d1c1a);
+--g:light-dark(#127a3e,#6fe0a0);--gbg:light-dark(#e2f5ea,#123222);
+--a:light-dark(#8a5a00,#f3c868);--abg:light-dark(#fdf1d6,#3a2d0c);
+--o:light-dark(#b34700,#ffad70);--obg:light-dark(#ffe8d6,#3d230f);
+--r:light-dark(#b3261e,#ff8f87);--rbg:light-dark(#fde3e1,#3f1715);
+--grey:light-dark(#8a93a8,#6c7896)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--panel);padding:8px 14px;font-weight:700}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+input,select{min-height:44px;font-size:16px;border:1.5px solid var(--line);border-radius:10px;background:var(--panel);padding:6px 10px}
+.top{position:relative;z-index:20;background:var(--blue);color:#fff;padding:calc(8px + env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 10px max(14px,env(safe-area-inset-left))}
+.top .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;max-width:720px;margin:0 auto}
+.top .clock{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+.top .cg{display:flex;flex-direction:column;line-height:1.15}.top .left{font-size:13px;opacity:.92}
+.top .sp{flex:1}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 10px;font-size:13px;font-weight:700;background:rgba(255,255,255,.16);color:#fff;border:0;min-height:44px}
+.pill.warn{background:#ffd35c;color:#3a2a00}
+.pill.off{background:rgba(255,255,255,.08);color:#dfe6ff}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;max-width:720px;margin-inline:auto}
+.seg button{min-height:40px;border-radius:999px;border:1.5px solid rgba(255,255,255,.45);background:transparent;color:#fff;padding:4px 12px;font-size:14px}
+.seg button[aria-pressed=true]{background:#fff;color:var(--blue);border-color:#fff}
+.gear{background:transparent;border:1.5px solid rgba(255,255,255,.45);color:#fff;min-height:44px;min-width:44px;padding:0;display:inline-flex;align-items:center;justify-content:center}
+main{max-width:720px;margin:0 auto;padding:12px max(12px,env(safe-area-inset-left)) 24px}
+h1{font-size:32px;line-height:1.1;margin:6px 0 6px;text-wrap:balance}
+h2{font-size:20px;line-height:1.25;margin:22px 0 8px}
+h3{font-size:17px;margin:14px 0 4px}
+p{margin:6px 0}
+.small{font-size:13px;color:var(--muted)}
+.view{display:none}.view.on{display:block}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;margin:10px 0}
+.hero{border:2px solid var(--hot);box-shadow:0 6px 0 var(--hotbg)}
+.hero .lbl{color:var(--hotink);font-weight:800;font-size:14px}
+.hero .name{font-size:26px;font-weight:900;line-height:1.15;margin:4px 0 2px;text-wrap:balance}
+.big{display:flex;align-items:baseline;gap:6px;margin:6px 0}
+.big b{font-size:52px;line-height:1;font-weight:900;font-variant-numeric:tabular-nums}
+.big span{font-size:16px;color:var(--muted);font-weight:700}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.chip{display:inline-block;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:800;background:var(--panel2);color:var(--muted);white-space:nowrap}
+.q-express{background:var(--gbg);color:var(--g)}.q-sr{background:var(--blue2);color:var(--blueink)}.q-standby{background:var(--abg);color:var(--a)}.q-show{background:var(--hotbg);color:var(--hotink)}.q-train{background:var(--blue2);color:var(--blueink)}
+ul.why{margin:6px 0 10px;padding-left:20px}ul.why li{margin:2px 0}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.acts button{flex:1 1 130px}
+.primary{background:var(--hot);border-color:var(--hot);color:#fff}
+.alt{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center}
+.alt .n{font-weight:800;font-size:17px}
+.alt .w{font-size:26px;font-weight:900;font-variant-numeric:tabular-nums;text-align:right}
+.bar{height:10px;border-radius:99px;background:var(--panel2);overflow:hidden}.bar i{display:block;height:100%;background:var(--g)}
+.fixed{list-style:none;margin:0;padding:0}
+.fixed li{display:grid;grid-template-columns:4.2em minmax(0,1fr);gap:10px;padding:8px 0;border-bottom:1px dashed var(--line)}
+.fixed .t{font-weight:900;font-variant-numeric:tabular-nums;color:var(--blueink);white-space:nowrap}
+.wl{list-style:none;margin:0;padding:0}
+.wl li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.wl button{min-height:44px;min-width:76px;font-size:20px;font-variant-numeric:tabular-nums;padding:4px 10px}
+.w-g{background:var(--gbg);color:var(--g);border-color:transparent}.w-a{background:var(--abg);color:var(--a);border-color:transparent}.w-o{background:var(--obg);color:var(--o);border-color:transparent}.w-r{background:var(--rbg);color:var(--r);border-color:transparent}.w-x{background:var(--panel2);color:var(--grey);border-color:transparent}
+.src{font-size:12px;color:var(--muted);font-weight:600}
+.stale{opacity:.55}
+.banner{border-radius:12px;padding:10px 12px;margin:10px 0;font-size:15px;background:var(--abg);color:var(--ink);border:1px solid var(--a)}
+.banner.red{background:var(--rbg);border-color:var(--r)}.banner.green{background:var(--gbg);border-color:var(--g)}.banner.blue{background:var(--blue2);border-color:var(--blueink)}
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--panel);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:6px max(6px,env(safe-area-inset-left)) calc(6px + env(safe-area-inset-bottom))}
+.tabbar button{border:0;background:transparent;min-height:56px;border-radius:12px;font-size:15px;color:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px}
+.tabbar button svg{width:22px;height:22px}
+.tabbar button[aria-selected=true]{color:var(--blueink);background:var(--blue2)}
+.mapwrap{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.mapwrap svg{display:block;max-width:100%;height:auto;margin:0 auto;touch-action:manipulation}
+.legend{display:flex;gap:10px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin:8px 0}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+.ck{list-style:none;padding:0;margin:0}
+.ck li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.ck .ctr{display:flex;align-items:center;gap:6px}
+.ck .ctr button{min-width:44px;padding:0;font-size:22px}
+.ck .ctr b{min-width:3.2em;text-align:center;font-size:18px;font-variant-numeric:tabular-nums}
+.ck .done .nm{color:var(--g)}
+.tag{display:inline-block;font-size:12px;font-weight:800;border-radius:6px;padding:0 6px;margin-left:4px;vertical-align:1px}
+.t-must{background:var(--hotbg);color:var(--hotink)}.t-want{background:var(--blue2);color:var(--blueink)}.t-route,.t-opt{background:var(--panel2);color:var(--muted)}
+details{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:4px 14px;margin:10px 0}
+summary{cursor:pointer;font-weight:800;min-height:44px;display:flex;align-items:center}
+.tl{list-style:none;margin:6px 0;padding:0}
+.tl li{display:grid;grid-template-columns:4.6em minmax(0,1fr);gap:10px;padding:8px 0;border-bottom:1px dashed var(--line)}
+.tl .t{font-weight:900;color:var(--blueink);font-variant-numeric:tabular-nums}
+.ref{border-bottom:1px solid var(--line);padding:10px 0}
+.ref:last-child{border-bottom:0}
+.sheet{position:fixed;inset:0;z-index:50;display:none;background:rgba(5,10,25,.55);align-items:flex-end;justify-content:center}
+.sheet.on{display:flex}
+.sheet .box{background:var(--panel);width:100%;max-width:720px;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));max-height:88vh;overflow:auto}
+.grid5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:8px 0}
+.grid5 button{padding:0;font-size:18px;font-variant-numeric:tabular-nums}
+.row2{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row2>*{flex:1 1 140px}
+label{font-size:14px;font-weight:700}
+.empty{color:var(--muted);text-align:center;padding:18px 6px}
+a{color:var(--blueink)}
+@media (prefers-reduced-motion:no-preference){.hero{animation:pop .35s ease-out}@keyframes pop{from{transform:translateY(6px);opacity:.4}to{transform:none;opacity:1}}}
+@media(max-width:380px){.big b{font-size:44px}.hero .name{font-size:23px}h1{font-size:28px}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="row">
+    <span class="cg"><span class="clock" id="clk">--:--</span><span class="left" id="left"></span></span>
+    <span class="sp"></span>
+    <button class="pill" id="dstat" type="button" aria-label="数据状态，点击刷新">数据加载中</button>
+    <button class="gear" id="gearBtn" type="button" aria-label="设置与测试模式"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  </div>
+  <div class="seg" id="daySeg" role="group" aria-label="选择园日"></div>
+  <div class="seg" id="parkSeg" role="group" aria-label="我现在在哪个园"></div>
+</header>
+
+<main>
+  <section class="view on" id="v-now" aria-label="现在">
+    <div id="modeBanner"></div>
+    <div id="heroBox"></div>
+    <div id="altBox"></div>
+    <div class="card">
+      <h3 style="margin-top:0">今天的固定事项</h3>
+      <ul class="fixed" id="fixedList"></ul>
+    </div>
+    <div class="card">
+      <div class="row2" style="align-items:baseline"><h3 style="margin:0">今天进度</h3><span class="small" id="progTxt" style="text-align:right"></span></div>
+      <div class="bar" style="margin-top:8px"><i id="progBar" style="width:0"></i></div>
+    </div>
+    <h2>全部等待 <span class="small">点数字可手动更新</span></h2>
+    <div class="card"><ul class="wl" id="waitList"></ul></div>
+    <p class="small" id="attrib"></p>
+  </section>
+
+  <section class="view" id="v-map" aria-label="地图">
+    <h1 id="mapTitle">地图</h1>
+    <p class="small">图钉位置来自 ThemeParks.wiki 的真实坐标（北在上）。颜色表示当前等待；红色虚线指向首选。点图钉看详情。</p>
+    <div class="legend"><span><i style="background:#1f9d55"></i>≤20 分</span><span><i style="background:#d49b00"></i>21–45</span><span><i style="background:#e0661a"></i>46–75</span><span><i style="background:#d33a2c"></i>&gt;75</span><span><i style="background:#8a93a8"></i>关闭/无数据</span><span><i style="background:#1747d1"></i>你的位置</span></div>
+    <div class="mapwrap" id="mapBox"></div>
+    <div class="row2" style="margin-top:10px">
+      <button type="button" id="gpsBtn">用我的定位</button>
+      <button type="button" id="otherParkBtn">看另一个园</button>
+    </div>
+    <p class="small" id="gpsNote"></p>
+  </section>
+
+  <section class="view" id="v-list" aria-label="清单">
+    <h1>必玩清单</h1>
+    <p class="small">目标次数照搬原攻略。点 ＋ 记一次，点 − 撤销。海格两天合计目标 3–4 次。</p>
+    <div id="ckBox"></div>
+  </section>
+
+  <section class="view" id="v-guide" aria-label="攻略">
+    <h1>攻略</h1>
+    <div id="guideBox"></div>
+  </section>
+</main>
+
+<nav class="tabbar" role="tablist" aria-label="主导航">
+  <button type="button" role="tab" data-v="now" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>现在</button>
+  <button type="button" role="tab" data-v="map" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>地图</button>
+  <button type="button" role="tab" data-v="list" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3 6 1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17"/></svg>清单</button>
+  <button type="button" role="tab" data-v="guide" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5"/></svg>攻略</button>
+</nav>
+
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="shTitle"><div class="box" id="sheetBox"></div></div>
+
+<script>
+{
+/*ENGINE-START*/
+// ===== 数据 =====
+// 坐标与 ID：ThemeParks.wiki /v1/entity/{park}/children，2026-11-30 抓取
+var PARKS={
+ ioa:{zh:'冒险岛',en:'Islands of Adventure',tpw:'267615cc-8943-4c2a-ae2c-5da728ca591f',qt:64,gate:[28.4718,-81.4680],station:[28.473354,-81.472466],stationName:'霍格莫德站'},
+ usf:{zh:'影城',en:'Universal Studios Florida',tpw:'eb3f4560-2383-4a36-9152-6b3e5ed6bc57',qt:65,gate:[28.4748,-81.4672],station:[28.479079,-81.46944],stationName:'国王十字站'},
+ epic:{zh:'Epic',en:'Epic Universe',tpw:'12dbb85b-265f-44e6-bccf-f1faa17211fc',qt:334,gate:[28.4378,-81.4466],station:null}
+};
+var TRAIN={ioa:'144450b9-4574-46be-abdf-4b1ca8974d9d',usf:'f0750e5e-7629-4c53-99d2-e0924a8afeed',typ:20};
+// sr: yes 可靠 / no 没有 / bad 有但别用 / mid 时开时关
+// prio: must 必玩 / want 加玩 / route 顺路 / opt 可选
+// tgt: 每天目标次数；opt: 每天可选的额外次数
+var RIDES=[
+ {k:'hulk',p:'ioa',zh:'绿巨人过山车',en:'The Incredible Hulk Coaster',id:'fa743143-281b-4b5b-b87b-d49fcb006772',ll:[28.471195,-81.468946],sr:'yes',ex:1,typ:40,dur:5,indoor:0,prio:'must',tgt:{d1:1,d2:2},seat:'最后一排（第 8 排）最猛；3–5 排较平顺。',two:'一排 4 人，你们 2 人同排。金属探测最严，口袋清空、手机入柜再进队。'},
+ {k:'spider',p:'ioa',zh:'蜘蛛侠',en:'The Amazing Adventures of Spider-Man',id:'6be23178-7d00-4884-9e88-76787da1df86',ll:[28.4705456,-81.469852],sr:'yes',ex:1,typ:45,dur:6,indoor:1,prio:'must',tgt:{d1:1,d2:1},seat:'第一排中间，3D 效果最好。',two:'一排 4 人，2 人同排。速通日 2 人同排完整再看一遍。'},
+ {k:'doom',p:'ioa',zh:'末日博士跳楼机',en:"Doctor Doom's Fearfall",id:'2f95b213-daaa-4370-8349-c2cd57be470e',ll:[28.470678,-81.469502],sr:'yes',ex:1,typ:30,dur:4,indoor:0,prio:'want',tgt:{d2:1},seat:'无公认最佳座位，升空视野都一样。',two:'一排 4 人，2 人同坐。1/12 没排进路线，1/13 速通日补。'},
+ {k:'kong',p:'ioa',zh:'金刚',en:'Skull Island: Reign of Kong',id:'370ba4d1-f199-4dc2-be6d-6bb09b442891',ll:[28.469317,-81.473013],sr:'no',ex:1,typ:48,dur:6,indoor:1,prio:'must',tgt:{d1:1,d2:1},seat:'中间排中间位，两侧场景都看得到。',two:'大巴式座位，2 人同排。原攻略称 SR 已于 2026 年 9 月关闭；排队布景比骑乘更出名，无速通日走普通队看全。'},
+ {k:'river',p:'ioa',zh:'侏罗纪漂流',en:'Jurassic Park River Adventure',id:'db5b2165-15c2-4e51-8bd1-611e9c351866',ll:[28.470597,-81.473134],sr:'yes',ex:1,typ:40,dur:7,indoor:0,prio:'must',tgt:{d1:1},opt:{d2:1},wet:1,seat:'第一排下落视角最爽、淋得最透；不想湿透坐后面中间。',two:'一排 5 人，2 人同排。2026/12/17 大修重开；必湿，备替换上衣。1/13 不想再湿就跳过。'},
+ {k:'velo',p:'ioa',zh:'迅猛龙过山车 VelociCoaster',en:'Jurassic World VelociCoaster',id:'61079a31-4165-4fb0-b36f-c01c5971f80a',ll:[28.471429,-81.472284],sr:'no',ex:1,typ:72,dur:5,indoor:0,prio:'must',tgt:{d1:1,d2:3},seat:'最后一排最刺激（失重、过顶帽甩感最强）；第一排视野和速度感最好，有前排请求队，多等约 5–10 分钟。3 次建议后排、前排、夜骑各一次。',two:'一排 2 人，你们正好同排。SR 已于 2025 年 12 月关闭。金属探测，物品全入柜。1/12 普通队超过 90 分钟就放弃，留给 1/13 速通。'},
+ {k:'fj',p:'ioa',zh:'禁忌之旅',en:'Harry Potter and the Forbidden Journey',id:'6af80308-647d-4d8b-bcf6-37517a93bdbc',ll:[28.472265,-81.4735195],sr:'yes',ex:1,typ:38,dur:8,indoor:1,prio:'must',tgt:{d1:2,d2:2},firstStd:1,seat:'四人长椅中间两位视野最好。',two:'4 人长椅，2 人同坐中间。第一次必须走完整普通队看城堡布景（邓布利多办公室、胖夫人、分院帽），之后再走 SR 或速通。易晕者慎入。'},
+ {k:'hagrid',p:'ioa',zh:'海格摩托',en:"Hagrid's Magical Creatures Motorbike Adventure",id:'578bbd12-1975-4ec3-9879-ea641c780342',ll:[28.47308,-81.472862],sr:'bad',ex:0,typ:95,dur:4,indoor:0,prio:'must',tgt:{d1:2,d2:1},opt:{d2:1},seat:'摩托位远比边斗位刺激：更高、能压弯。',two:'每排 2 人（摩托＋边斗），你们正好一排：一人坐摩托一人坐边斗，第二次交换。2026/7/1 起退出速通；SR 经常关闭、只能坐边斗、可能比普通队还慢，不走。免费小柜存包。'},
+ {k:'gringotts',p:'usf',zh:'古灵阁',en:'Harry Potter and the Escape from Gringotts',id:'70ac72a3-9675-4c41-a1b1-e4801072927a',ll:[28.479719,-81.469922],sr:'yes',ex:1,typ:68,dur:7,indoor:1,prio:'must',tgt:{d1:1,d2:2},firstStd:1,seat:'最后一辆车的最后一排：开场倾斜下落幅度最大；第一排离剧情最近。',two:'每排 3 个座位，你们 2 人同排。先在对角巷看火龙喷火（约每 10–15 分钟一次），首刷走完整普通队看妖精大厅。'},
+ {k:'mummy',p:'usf',zh:'木乃伊复仇记',en:'Revenge of the Mummy',id:'ec25d9a7-b4d4-4ebf-a6c4-c18389351764',ll:[28.4766,-81.46954],sr:'yes',ex:1,typ:35,dur:5,indoor:1,prio:'want',tgt:{d1:1,d2:2},seat:'最后一排弹射和下落甩感最强；第一排靠边看特效最清楚。',two:'影城最佳室内过山车，SR 省时最明显：普通队 25–45 分钟时 SR 常几分钟上车。'},
+ {k:'transformers',p:'usf',zh:'变形金刚',en:'TRANSFORMERS: The Ride-3D',id:'750939c5-a69e-408a-8d55-66c272fa265e',ll:[28.47669,-81.46856],sr:'yes',ex:1,typ:40,dur:6,indoor:1,prio:'want',tgt:{d1:1,d2:2},seat:'第一排中间，3D 效果最好。',two:'与蜘蛛侠同系统、节奏更快，SR 同样高效。'},
+ {k:'mib',p:'usf',zh:'黑衣人',en:'MEN IN BLACK Alien Attack',id:'91cae293-64f8-48b6-88ec-02dcfcdd1f91',ll:[28.480441,-81.468043],sr:'mid',ex:1,typ:30,dur:6,indoor:1,prio:'route',tgt:{d2:1},opt:{d1:1},seat:'无公认最佳座位，比分靠枪法。',two:'2 人同车比分；结尾红色按钮是翻盘关键。SR 时开时关，看入口牌子。'},
+ {k:'simpsons',p:'usf',zh:'辛普森',en:'The Simpsons Ride',id:'7e70bc9e-7dce-4dd2-8823-57b8d6ec7570',ll:[28.479604,-81.467788],sr:'no',ex:1,typ:35,dur:6,indoor:1,prio:'route',tgt:{d2:1},seat:'坐哪排差别不大。',two:'模拟器骑乘，2 人同排；对晕动症不太友好。'},
+ {k:'minecart',p:'epic',zh:'大金刚矿车',en:'Mine-Cart Madness',id:'dd8c015d-511f-47d4-b98b-18ce15735588',ll:[28.438084,-81.448769],sr:'bad',ex:0,typ:97,dur:5,indoor:0,prio:'must',tgt:{d3:1},seat:'后排左侧：位置略高，「跳轨」错觉最真。',two:'一车 4 人，2 人同车。和魔法部并列全园最长队，开园第一目标；SR 有时比普通队还慢，不走。'},
+ {k:'mariokart',p:'epic',zh:'马里奥卡丁车',en:"Mario Kart: Bowser's Challenge",id:'43df71bf-aa7c-46c0-925c-46f69d8bf23f',ll:[28.43875,-81.44783],sr:'yes',srMin:60,ex:0,typ:85,dur:7,indoor:1,prio:'must',tgt:{d3:1},seat:'4 人同车竞技，坐哪都一样。',two:'一车 4 人：你们 2 人会和另外 2 位游客同车。AR 眼镜射击，别光顾着看风景。普通队超过 60 分钟走 SR（会分开坐）。'},
+ {k:'stardust',p:'epic',zh:'星尘赛车',en:'Stardust Racers',id:'447033ce-ee1f-4cca-bb12-47d22583ac12',ll:[28.441622,-81.447095],sr:'yes',srOptOnly:1,ex:0,typ:35,dur:5,indoor:0,prio:'must',tgt:{d3:2},opt:{d3:1},seat:'最后一排（第 10 排）失重和悬停最强，玩家共识是绿轨＋最后一排；第一排能全程看到对面车。',two:'一排 2 人，你们同排。双轨对赛：上午绿轨第 1 次，天黑后黄轨第 2 次（亮灯版）。金属探测入柜。'},
+ {k:'hiccup',p:'epic',zh:'驯龙滑翔翼',en:"Hiccup's Wing Gliders",id:'c6b1b8cf-55ef-416c-b00d-e469993617b0',ll:[28.44114,-81.44518],sr:'yes',ex:0,typ:48,dur:5,indoor:0,prio:'must',tgt:{d3:1},seat:'第一排视野无遮挡、摆荡感最直接。',two:'一排 2 人，你们同排。排进下午，配驯龙秀连着玩 Berk。'},
+ {k:'rally',p:'epic',zh:'龙骑士竞速',en:"Dragon Racer's Rally",id:'76caa8d0-f54b-4601-9d57-a7f1ddc02af4',ll:[28.44122,-81.44549],sr:'no',ex:0,typ:23,dur:4,indoor:0,prio:'opt',opt:{d3:1},seat:'无公认最佳座位。',two:'只作顺路填充：在 Berk 队短就玩，队长直接跳过。'},
+ {k:'monsters',p:'epic',zh:'怪兽实验',en:'Monsters Unchained: The Frankenstein Experiment',id:'1fda5e1f-8712-4165-a81d-ad74eef3e8ee',ll:[28.44035,-81.45029],sr:'yes',ex:0,typ:25,dur:6,indoor:1,prio:'must',tgt:{d3:1},seat:'四人长椅中间两位视野最好；想被贴脸吓坐两端。',two:'一排 4 人，2 人同坐。口碑顶级、排队通常不长。'},
+ {k:'werewolf',p:'epic',zh:'狼人诅咒',en:'Curse of the Werewolf',id:'eaca831d-bcbb-4a1e-9bf0-6ea97ccc88e0',ll:[28.43995,-81.45002],sr:'yes',ex:0,typ:28,dur:3,indoor:0,prio:'must',tgt:{d3:1},seat:'旋转车无固定最佳座位；后排夜里氛围最好。',two:'旋转过山车，时长偏短，顺路拿下。'},
+ {k:'ministry',p:'epic',zh:'魔法部之战',en:'Harry Potter and the Battle at the Ministry',id:'dbc4f0d8-fdef-4dfc-a1c2-33917f742f40',ll:[28.4429,-81.44809],sr:'mid',ex:0,typ:91,dur:8,indoor:1,prio:'must',tgt:{d3:1},seat:'第一排视野最开阔，但差别不大，不值得专门等位。',two:'升降舱一车约 14 人，2 人必同车。闭园前约 1 小时进队（全天最短时段），走完整普通队看魔法部大厅，不用 SR。'}
+];
+// 表演：参考场次来自原攻略（近年 1 月与 2026 年秋规律），实时模式以 API 场次为准
+var SHOWS=[
+ {k:'bourne',p:'usf',zh:'谍影重重 Bourne Stuntacular',id:'2436bad1-f319-44d5-98ac-a283b81956c6',ll:[28.475976,-81.466979],prio:'must',day:{d1:1},carry:'d2',len:25,times:['11:15','12:15','13:15','14:15','15:15','16:15','17:15'],note:'公认环球最佳舞台秀，提前 20 分钟入场。1/12 错过的话 1/13 必须补。'},
+ {k:'horror',p:'usf',zh:'恐怖化妆秀 Horror Make-Up Show',id:'1cf7e8a5-6611-44a9-acf1-fbff7a835056',ll:[28.47684,-81.46732],prio:'opt',day:{d2:1},len:25,times:['11:15','12:00','12:45','13:30','14:15','15:00','15:45','16:30','17:15'],note:'和谍影重重同在 Hollywood 区，步行 2 分钟，场次对得上就连着看。'},
+ {k:'dragonshow',p:'epic',zh:'驯龙秀 The Untrainable Dragon',id:'e3dd1ecd-f674-4aa7-83d9-9c7b4a8c886d',ll:[28.44004,-81.44463],prio:'want',day:{d3:1},len:25,times:['11:10','12:00','12:50','13:40','14:30','15:20','16:10','17:00','17:50'],note:'选下午一场避排队高峰，无牙仔飞过头顶那段别错过。'},
+ {k:'cirque',p:'epic',zh:'神奇动物马戏 Le Cirque Arcanus',id:'9c409ec9-a805-456c-96fc-d867cc5bc81b',ll:[28.44284,-81.44758],prio:'want',day:{d3:1},len:25,times:['10:30','11:20','12:10','13:00','13:50','14:40','15:30','16:20','17:10','18:00','18:50'],note:'在魔法部园区，只看秀，魔法部之战本身留到闭园前。'}
+];
+var DAYS=[
+ {k:'d1',short:'1/12 无速通',date:'2027-01-12',zh:'1/12 周二',sub:'双园 · 无速通',parks:['ioa','usf'],express:0},
+ {k:'d2',short:'1/13 速通',date:'2027-01-13',zh:'1/13 周三',sub:'双园 · Unlimited 速通',parks:['ioa','usf'],express:1},
+ {k:'d3',short:'1/14 Epic',date:'2027-01-14',zh:'1/14 周四',sub:'Epic · 无速通',parks:['epic'],express:0}
+];
+var DEFAULT_HOURS={open:540,close:1260}; // 9:00–21:00，实时模式读 API 开放时间
+var DUSK=17*60+40; // 1 月中旬奥兰多日落约 17:50
+var PRIO_W={must:100,want:72,route:45,opt:28};
+
+function hm(m){m=Math.round(m);var h=Math.floor(m/60),mm=((m%60)+60)%60;return (h<10?'0':'')+h+':'+(mm<10?'0':'')+mm}
+function toMin(s){var a=String(s).split(':');return (+a[0])*60+(+a[1])}
+function dist(a,b){var R=6371000,t=Math.PI/180,dl=(b[0]-a[0])*t,dg=(b[1]-a[1])*t,x=Math.sin(dl/2)**2+Math.cos(a[0]*t)*Math.cos(b[0]*t)*Math.sin(dg/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
+function walkMin(a,b){if(!a||!b)return 6;return Math.max(1,Math.round(dist(a,b)*1.35/70))}
+function rideById(k){for(var i=0;i<RIDES.length;i++)if(RIDES[i].k===k)return RIDES[i];return null}
+function showById(k){for(var i=0;i<SHOWS.length;i++)if(SHOWS[i].k===k)return SHOWS[i];return null}
+function dayById(k){for(var i=0;i<DAYS.length;i++)if(DAYS[i].k===k)return DAYS[i];return DAYS[0]}
+function target(r,d){return (r.tgt&&r.tgt[d])||0}
+function optional(r,d){return (r.opt&&r.opt[d])||0}
+function doneOf(st,d,k){return (st.done[d]&&st.done[d][k])||0}
+function totalDone(st,k){var n=0;for(var d in st.done)n+=st.done[d][k]||0;return n}
+
+// 读取某项目当前等待：live（新鲜）> manual > 过期数据 > 典型值
+function waitInfo(st,r){
+  var L=st.live&&st.live[r.k],M=st.manual&&st.manual[r.k],now=st.absNow||0,best=null;
+  function age(x){return x&&x.t?Math.round((now-x.t)/60000):999}
+  if(L&&age(L)<=15)best={src:'live',v:L.standby,sr:L.sr,srOpen:L.srOpen,closed:L.closed,age:age(L)};
+  else if(M&&age(M)<=45)best={src:'manual',v:M.standby,closed:M.closed,srOpen:M.srOpen,age:age(M)};
+  else if(L&&age(L)<180)best={src:'stale',v:L.standby,sr:L.sr,srOpen:L.srOpen,closed:L.closed,age:age(L)};
+  else if(M&&age(M)<180)best={src:'stale',v:M.standby,closed:M.closed,srOpen:M.srOpen,age:age(M)};
+  if(st.mock&&st.mock[r.k]!=null&&(!best||best.src==='stale'))best={src:'mock',v:st.mock[r.k],closed:false,age:0};
+  if(!best)best={src:'typ',v:r.typ,closed:false,age:null};
+  if(best.v==null&&!best.closed){best.v=r.typ;best.src='typ';best.age=null}
+  if(st.rain&&!r.indoor)best.closed=true,best.rain=true;
+  return best;
+}
+
+// 每个项目今天是否可做、走哪条队、有效等待
+function evaluate(st,r){
+  var d=st.day,day=dayById(d),now=st.now,H=st.hours,open=H.open,close=H.close;
+  var dn=doneOf(st,d,r.k),tg=target(r,d),op=optional(r,d);
+  if(tg+op===0)return null;
+  if(dn>=tg+op)return null;
+  var isOpt=dn>=tg; // 已完成目标，剩下的是可选
+  if(st.skip&&st.skip[r.k]&&st.skip[r.k]>now)return {r:r,blocked:'skip',until:st.skip[r.k]};
+  var w=waitInfo(st,r);
+  if(w.closed)return {r:r,blocked:w.rain?'rain':'closed'};
+  var reasons=[],boost=0,forced=0,queue='standby',eff=w.v;
+  var firstEver=r.firstStd&&totalDone(st,r.k)===0;
+  // 硬规则
+  if(r.k==='minecart'){ if(dn===0&&now<open+90){forced=1;reasons.push('开园第一目标：它全天最长队之一，越晚越长');} }
+  if(r.k==='ministry'){
+    if(now<close-75)return {r:r,blocked:'later',at:close-70,why:'闭园前约 1 小时再进队（全天最短时段）'};
+    forced=1;reasons.push('现在是它全天最短的时段，闭园前进队就能玩到');
+    reasons.push('首刷走完整普通队看魔法部大厅，不用 SR');
+  }
+  if(r.k==='hagrid'){
+    var nth=(d==='d1'||d==='d2')?dn:0;
+    if(d==='d1'&&nth===0&&now<14*60)return {r:r,blocked:'later',at:14*60,why:'14:00 后等待开始回落'};
+    if(d==='d1'&&nth===1&&now<close-60)return {r:r,blocked:'later',at:close-60,why:'闭园前最后 1 小时再刷第 2 次'};
+    if(d==='d2'&&nth===0&&now<14*60)return {r:r,blocked:'later',at:14*60,why:'14:00 后的回落窗口'};
+    if(d==='d2'&&nth===1&&now<close-60)return {r:r,blocked:'later',at:close-60,why:'可选第 4 次，闭园前最后 1 小时'};
+    boost+=(r.p===st.park?300:40);reasons.push(now>=close-60?'闭园前最后 1 小时：显示等待偏高，实际常更短':'14:00 后的低谷窗口');
+  }
+  if(r.k==='stardust'&&dn===1&&now<DUSK)return {r:r,blocked:'later',at:DUSK,why:'第 2 次等天黑亮灯后坐黄轨'};
+  if(r.k==='stardust'&&dn===0){boost+=(now<13*60?60:30);reasons.push('当天第一优先：先保底一次（坐绿轨）');}
+  if(r.k==='stardust'&&dn===1){boost+=60;reasons.push('天黑了，亮灯版换黄轨坐第 2 次');}
+  if(r.k==='velo'&&d==='d1'&&w.v>90)return {r:r,blocked:'defer',why:'普通队超过 90 分钟，留给明天速通'};
+  // 队伍选择
+  if(day.express&&r.ex&&!firstEver){
+    queue='express';eff=Math.min(20,Math.max(5,Math.round(w.v*0.25)));reasons.push('走 Express，2 人同排');
+  } else if(firstEver){
+    queue='standby';reasons.push('第一次走完整普通队看布景，之后再走快线');
+  } else if(r.sr==='yes'&&w.srOpen!==false&&w.v>(r.srMin||20)&&!(r.srOptOnly&&!isOpt)){
+    queue='sr';eff=(w.sr!=null)?w.sr:Math.max(5,Math.round(w.v*0.6));reasons.push('走 Single Rider（会分开坐）');
+  } else if(r.srOptOnly&&!isOpt&&r.sr==='yes'){reasons.push('走普通队 2 人同排，才能挑最后一排');}
+  else if(r.sr==='yes'&&w.v<=(r.srMin||20)){reasons.push('普通队只有 '+w.v+' 分，不值得拆开走 SR');}
+  if(r.sr==='bad')reasons.push('只走普通队（它的 SR 是坑）');
+  // 打分
+  var walk=walkMin(st.pos,r.ll),cross=0;
+  if(r.p!==st.park&&PARKS[r.p].station&&PARKS[st.park].station){
+    var tw=(st.trainWait!=null?st.trainWait:TRAIN.typ);if(day.express)tw=Math.min(tw,10);
+    cross=walkMin(st.pos,PARKS[st.park].station)+tw+5+walkMin(PARKS[r.p].station,r.ll);walk=cross;
+  }
+  var pw=PRIO_W[r.prio]||40;if(isOpt)pw=PRIO_W.opt;
+  var remaining=tg-dn;var remF=1+0.15*Math.max(0,remaining-1);
+  var ratio=(r.typ+10)/(eff+10);ratio=Math.max(0.5,Math.min(1.8,ratio));
+  if(w.src!=='typ'&&queue==='standby'&&w.v<r.typ*0.8)reasons.unshift('现在 '+w.v+' 分，比它 1 月平时（约 '+r.typ+' 分）低 '+Math.round((1-w.v/r.typ)*100)+'%');
+  if(queue==='standby'&&w.v>r.typ*1.3&&w.src!=='typ')reasons.push('比平时（约 '+r.typ+' 分）长，能等就晚点再来');
+  if(st.rain&&r.indoor){boost+=30;reasons.push('下雨：室内项目优先');}
+  if(r.k==='minecart'||r.k==='mariokart'){ if(now<open+150)boost+=15; }
+  if(r.k==='velo'&&d==='d2'&&dn===2&&now>=DUSK){boost+=15;reasons.push('第 3 遍留给夜骑：贴着湖面灯光翻滚');}
+  if(cross)reasons.push('在'+PARKS[r.p].zh+'：先坐霍格沃茨特快过去（含排队约 '+cross+' 分）');
+  if(r.wet&&now<11*60){boost-=20}
+  var score=pw*remF*ratio-(eff+walk)+boost-(cross?50:0);
+  if(isOpt){reasons.push('可选加分项，排不上也不影响');}
+  else if(remaining>0)reasons.push((r.prio==='must'?'必玩':'想玩')+'，今天还差 '+remaining+' 次');
+  if(forced)score+=1000;
+  if(now+walk>close)return {r:r,blocked:'closed-time'};
+  return {r:r,kind:'ride',queue:queue,wait:eff,standby:w.v,src:w.src,age:w.age,walk:walk,cross:cross,score:score,reasons:reasons,isOpt:isOpt,remaining:remaining};
+}
+
+function nextShowtimes(st,s){
+  var list=(st.liveShows&&st.liveShows[s.k])||s.times.map(toMin);
+  return list.filter(function(t){return t>=st.now}).sort(function(a,b){return a-b});
+}
+function evalShow(st,s){
+  var d=st.day;var need=(s.day&&s.day[d])||0;
+  if(s.carry===d&&doneOf(st,'d1',s.k)===0)need=1;
+  if(!need||doneOf(st,d,s.k)>=need)return null;
+  var nx=nextShowtimes(st,s),walk=walkMin(st.pos,s.ll),cross=0;
+  if(s.p!==st.park&&PARKS[s.p].station&&PARKS[st.park].station){cross=walkMin(st.pos,PARKS[st.park].station)+TRAIN.typ+5+walkMin(PARKS[s.p].station,s.ll);walk=cross;}
+  var t=null;for(var i=0;i<nx.length;i++){if(nx[i]-st.now>=walk+10){t=nx[i];break}}
+  if(t==null)return {s:s,blocked:'noshow'};
+  var gap=t-st.now-walk;
+  var reasons=['开场 '+hm(t)+'，现在过去步行约 '+walk+' 分，提前 20 分钟入场'];
+  var score=-50;
+  if(gap<=40){score=(s.prio==='must'?140:s.prio==='want'?85:45)-gap*0.6;
+    if(st.now>=13*60&&st.now<=17.5*60){score+=20;reasons.push('下午排队高峰，进剧场等于零成本避峰');}
+    if(s.carry===d)reasons.push('昨天错过了，今天必须补');
+    if(cross)score-=60;if(st.now<12*60)score-=40;}
+  return {s:s,kind:'show',t:t,walk:walk,cross:cross,score:score,reasons:reasons.concat([s.note])};
+}
+
+function recommend(st){
+  var out=[],later=[],H=st.hours;
+  if(st.now>=H.close)return {closed:true,items:[],later:[]};
+  RIDES.forEach(function(r){if(dayById(st.day).parks.indexOf(r.p)<0)return;var e=evaluate(st,r);if(!e)return;if(e.blocked){later.push(e);return}out.push(e)});
+  SHOWS.forEach(function(s){if(dayById(st.day).parks.indexOf(s.p)<0)return;var e=evalShow(st,s);if(!e||e.blocked)return;if(e.score>0)out.push(e);else later.push({s:s,kind:'show',at:e.t,why:'下一场 '+hm(e.t)})});
+  // 剩余必玩时间预算：时间不够时砍可选项
+  var left=H.close-st.now,need=0;
+  RIDES.forEach(function(r){if(dayById(st.day).parks.indexOf(r.p)<0)return;var rem=target(r,st.day)-doneOf(st,st.day,r.k);if(rem>0&&r.prio==='must')need+=rem*(Math.min(r.typ,60)*(dayById(st.day).express&&r.ex?0.3:0.7)+r.dur+6)});
+  var tight=need>left*0.85;
+  out.forEach(function(e){if(e.kind==='ride'){if(tight&&e.r.prio==='must'&&!e.isOpt)e.score*=1.25;if(tight&&(e.isOpt||e.r.prio==='opt'))e.score*=0.3;}});
+  out.sort(function(a,b){return b.score-a.score});
+  if(st.now<H.open){
+    out.forEach(function(e){e.preopen=true});
+  }
+  return {items:out.slice(0,3),all:out,later:later,tight:tight,need:Math.round(need),left:left};
+}
+/*ENGINE-END*/
+
+// ===== 状态与存储 =====
+var KEY='uo27-nav-v1',S;
+function blank(){return {done:{d1:{},d2:{},d3:{}},manual:{},skip:{},day:null,park:{d1:'ioa',d2:'ioa'},pos:null,hours:{},test:{on:false,date:'2027-01-14',time:'09:00',rain:false,mock:false},cache:{},cacheShows:{}}}
+var mem=null;
+function load(){try{var x=JSON.parse(localStorage.getItem(KEY)||'null');if(x&&x.done)return Object.assign(blank(),x)}catch(e){}return mem||blank()}
+function save(){mem=S;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+S=load();
+
+function parkNow(){var t=S.test;if(t.on){var p=t.time.split(':');return {date:t.date,min:(+p[0])*60+(+p[1]),abs:Date.parse(t.date+'T'+t.time+':00-05:00')}}
+  var f=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}),o={};
+  f.formatToParts(new Date()).forEach(function(p){o[p.type]=p.value});
+  return {date:o.year+'-'+o.month+'-'+o.day,min:(+o.hour%24)*60+(+o.minute),abs:Date.now()}}
+function curDay(){var n=parkNow();if(!S.test.on&&S.dayPick&&S.dayPick.date===n.date)return {d:S.dayPick.d,auto:true,picked:true};for(var i=0;i<DAYS.length;i++)if(DAYS[i].date===n.date)return {d:DAYS[i].k,auto:true};return {d:S.day||'d1',auto:false}}
+function hoursFor(d){var day=dayById(d),p=S.park[d]||day.parks[0];if(d==='d3')p='epic';var h=S.hours[d+':'+p]||S.hours[d]||null;return h||DEFAULT_HOURS}
+
+// ===== 实时数据 =====
+var net={state:'idle',src:null,err:null,last:null};
+function norm(s){return String(s||'').toLowerCase().replace(/[™®©]/g,'').replace(/[^a-z0-9]/g,'')}
+function applyTPW(park,j){
+  var now=Date.now(),byId={},byName={};(j.liveData||[]).forEach(function(x){byId[x.id]=x;byName[norm(x.name)]=x});
+  RIDES.forEach(function(r){if(r.p!==park)return;var x=byId[r.id]||byName[norm(r.en)];if(!x)return;var q=x.queue||{};
+    S.cache[r.k]={standby:q.STANDBY&&q.STANDBY.waitTime!=null?q.STANDBY.waitTime:null,sr:q.SINGLE_RIDER&&q.SINGLE_RIDER.waitTime!=null?q.SINGLE_RIDER.waitTime:null,srOpen:q.SINGLE_RIDER?true:(r.sr==='yes'?null:false),closed:x.status&&x.status!=='OPERATING',status:x.status,t:now,src:'tpw'}});
+  if(PARKS[park].station){var tx=byId[TRAIN[park]];if(tx&&tx.queue&&tx.queue.STANDBY)S.cache['train_'+park]={standby:tx.queue.STANDBY.waitTime,t:now}}
+  SHOWS.forEach(function(s){if(s.p!==park)return;var x=byId[s.id]||byName[norm(s.zh)];if(!x||!x.showtimes)return;var n=parkNow(),list=[];
+    x.showtimes.forEach(function(t){var st=t.startTime||'';if(st.slice(0,10)===n.date){list.push(toMin(st.slice(11,16)))}});if(list.length)S.cacheShows[s.k]={t:now,list:list}});
+}
+function applyQT(park,j){
+  var now=Date.now(),rides=[];(j.lands||[]).forEach(function(l){rides=rides.concat(l.rides||[])});rides=rides.concat(j.rides||[]);
+  var byName={};rides.forEach(function(x){byName[norm(x.name)]=x});
+  RIDES.forEach(function(r){if(r.p!==park)return;var x=byName[norm(r.en)];if(!x)return;S.cache[r.k]={standby:x.wait_time,sr:null,srOpen:null,closed:!x.is_open,t:now,src:'qt'}});
+}
+function fetchJSON(u){var c=new AbortController(),tm=setTimeout(function(){c.abort()},9000);return fetch(u,{signal:c.signal}).then(function(r){clearTimeout(tm);if(!r.ok)throw new Error('HTTP '+r.status);return r.json()})}
+function refresh(manual){
+  var d=curDay().d,parks=dayById(d).parks;net.state='loading';renderStatus();
+  var jobs=parks.map(function(p){return fetchJSON('https://api.themeparks.wiki/v1/entity/'+PARKS[p].tpw+'/live').then(function(j){applyTPW(p,j);return 'tpw'}).catch(function(e){return fetchJSON('https://queue-times.com/parks/'+PARKS[p].qt+'/queue_times.json').then(function(j){applyQT(p,j);return 'qt'}).catch(function(e2){throw e})})});
+  var sched=parks.map(function(p){return fetchJSON('https://api.themeparks.wiki/v1/entity/'+PARKS[p].tpw+'/schedule').then(function(j){var n=parkNow();(j.schedule||[]).forEach(function(s){if(s.type==='OPERATING'&&s.date===n.date){var key=d+':'+p;if(!(S.hours[key]&&S.hours[key].manual))S.hours[key]={open:toMin(s.openingTime.slice(11,16)),close:toMin(s.closingTime.slice(11,16)),src:'api'}}})}).catch(function(){})});
+  Promise.allSettled(jobs.concat(sched)).then(function(res){
+    var ok=res.slice(0,parks.length).filter(function(x){return x.status==='fulfilled'});
+    if(ok.length){net.state='live';net.src=ok.map(function(x){return x.value}).indexOf('qt')>=0?'qt':'tpw';net.last=Date.now();net.err=null}
+    else{net.state='blocked';net.err=res[0].reason&&res[0].reason.message}
+    save();renderAll();
+  });
+}
+
+// ===== 渲染 =====
+var $=function(id){return document.getElementById(id)};
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+var VIEW='now',mapPark=null;
+function buildState(){
+  var cd=curDay(),d=cd.d,n=parkNow(),day=dayById(d);
+  var park=d==='d3'?'epic':(S.park[d]||'ioa');
+  var pos=S.pos&&S.pos.park===park?S.pos.ll:PARKS[park].gate;
+  var live={};RIDES.forEach(function(r){if(S.cache[r.k])live[r.k]=S.cache[r.k]});
+  var liveShows={};SHOWS.forEach(function(s){var c=S.cacheShows[s.k];if(c&&n.abs-c.t<6*3600000)liveShows[s.k]=c.list});
+  var mock=null;if(S.test.on&&S.test.mock){mock={};RIDES.forEach(function(r,i){var h=n.min/60,f=h<10?0.5:h<12?0.9:h<17?1.15:h<19?0.95:0.7;mock[r.k]=Math.max(5,Math.round(r.typ*f*(0.8+((i*37)%40)/100)/5)*5)})}
+  var tw=S.cache['train_'+park]&&n.abs-S.cache['train_'+park].t<15*60000?S.cache['train_'+park].standby:null;
+  return {day:d,auto:cd.auto,now:n.min,absNow:n.abs,date:n.date,park:park,pos:pos,hours:hoursFor(d),done:S.done,live:live,manual:S.manual,mock:mock,skip:S.skip,rain:S.test.rain,liveShows:liveShows,trainWait:tw};
+}
+function wcls(v,closed,stale){if(closed||v==null)return 'w-x';var c=v<=20?'w-g':v<=45?'w-a':v<=75?'w-o':'w-r';return c+(stale?' stale':'')}
+function wcol(v,closed){if(closed||v==null)return '#8a93a8';return v<=20?'#1f9d55':v<=45?'#d49b00':v<=75?'#e0661a':'#d33a2c'}
+function qchip(q){return q==='express'?'<span class="chip q-express">Express 速通</span>':q==='sr'?'<span class="chip q-sr">Single Rider · 会分开坐</span>':'<span class="chip q-standby">普通队</span>'}
+function srcTxt(src,age){return src==='live'?'实时 · '+(age<1?'刚刚':age+' 分钟前'):src==='manual'?'手动 · '+(age<1?'刚刚':age+' 分钟前'):src==='stale'?'过期数据 · '+age+' 分钟前':src==='mock'?'模拟数据（测试）':'1 月典型值（无实时数据）'}
+
+function renderStatus(){
+  var st=buildState(),b=$('dstat');
+  $('clk').textContent=hm(st.now);
+  var H=st.hours,left=H.close-st.now;
+  $('left').textContent=st.now<H.open?'开园 '+hm(H.open)+'（还有 '+(H.open-st.now)+' 分）':left>0?'离闭园 '+Math.floor(left/60)+' 小时 '+(left%60)+' 分':'已闭园';
+  b.className='pill';
+  if(S.test.on){b.textContent='测试模式';b.className='pill warn'}
+  else if(net.state==='loading')b.textContent='刷新中…';
+  else if(net.state==='live'){var a=Math.round((Date.now()-net.last)/60000);b.textContent='实时 · '+(a<1?'刚刚':a+' 分钟前');if(a>15)b.className='pill warn'}
+  else if(net.state==='blocked')b.textContent='手动模式',b.className='pill off';
+  else b.textContent='数据加载中';
+}
+function renderSegs(){
+  var cd=curDay(),st=buildState();
+  $('daySeg').innerHTML=DAYS.map(function(d){return '<button type="button" data-day="'+d.k+'" aria-pressed="'+(d.k===st.day)+'">'+esc(d.short)+'</button>'}).join('');
+  var day=dayById(st.day);
+  $('parkSeg').innerHTML=day.parks.length>1?'<span class="left" style="align-self:center">我在：</span>'+day.parks.map(function(p){return '<button type="button" data-park="'+p+'" aria-pressed="'+(p===st.park)+'">'+PARKS[p].zh+'</button>'}).join(''):'';
+}
+function renderNow(){
+  var st=buildState(),rec=recommend(st),day=dayById(st.day);
+  var mb='';
+  if(!st.auto)mb+='<div class="banner blue">今天不是园日，正在预览 <b>'+esc(day.zh)+'</b>。到了奥兰多会按当地日期自动切换。想演练某个时刻：设置 → 测试模式。</div>';
+  if(S.test.on)mb+='<div class="banner">测试模式：时钟 '+esc(S.test.date)+' '+esc(S.test.time)+(S.test.rain?' · 下雨':'')+(S.test.mock?' · 等待为<b>模拟数据</b>':'')+'。到园区前记得关掉。</div>';
+  if(net.state==='blocked'&&!S.test.on)mb+='<div class="banner">暂时拿不到实时数据（网络或数据源问题），先用 <b>1 月典型等待</b>和<b>你手动输入的数字</b>计算：看官方 App 后，点下方「全部等待」里的数字更新即可。网络恢复后每 5 分钟自动重试。</div>';
+  if(rec.tight)mb+='<div class="banner red">时间偏紧：剩下的必玩项目估计要 '+rec.need+' 分钟，离闭园只有 '+rec.left+' 分钟。可选项目已自动降级。</div>';
+  $('modeBanner').innerHTML=mb;
+  var hb='';
+  if(rec.closed)hb='<div class="card hero"><div class="lbl">已闭园</div><div class="name">今天辛苦了</div><p>进度见下方，没完成的项目在「清单」里一目了然。</p></div>';
+  else if(!rec.items.length)hb='<div class="card hero"><div class="lbl">现在</div><div class="name">今天的目标都完成了</div><p>剩下时间自由刷。下面「稍后」里还有时间窗没到的项目。</p></div>';
+  else{var e=rec.items[0];hb=heroCard(e,st,true)}
+  $('heroBox').innerHTML=hb;
+  $('altBox').innerHTML=rec.items.slice(1).map(function(e,i){return altCard(e,i+1)}).join('');
+  // 固定事项
+  var fx=[];
+  rec.later.forEach(function(x){if(x.blocked==='later')fx.push({t:x.at,txt:x.r.zh+'：'+x.why});else if(x.kind==='show'&&x.at)fx.push({t:x.at,txt:x.s.zh+'：'+x.why});else if(x.blocked==='skip')fx.push({t:x.until,txt:x.r.zh+'：你点了「先跳过」，到点再推荐'});else if(x.blocked==='defer')fx.push({t:null,txt:x.r.zh+'：'+x.why});else if(x.blocked==='rain')fx.push({t:null,txt:x.r.zh+'：下雨停运，雨停后队最短'});else if(x.blocked==='closed')fx.push({t:null,txt:x.r.zh+'：目前关闭'})});
+  rec.all.forEach(function(e){if(e.kind==='show'&&rec.items.indexOf(e)<0)fx.push({t:e.t,txt:e.s.zh+' 开场'})});
+  fx.push({t:st.hours.close,txt:'闭园（之前进队都能玩到）'});
+  fx.sort(function(a,b){return (a.t==null?9999:a.t)-(b.t==null?9999:b.t)});
+  $('fixedList').innerHTML=fx.map(function(f){return '<li><span class="t">'+(f.t==null?'—':hm(f.t))+'</span><span>'+esc(f.txt)+'</span></li>'}).join('');
+  // 进度
+  var tot=0,dn=0;RIDES.concat(SHOWS).forEach(function(r){var t=r.typ!=null?target(r,st.day):((r.day&&r.day[st.day])||0);if(!t)return;tot+=t;dn+=Math.min(t,doneOf(st,st.day,r.k))});
+  $('progTxt').textContent=dn+' / '+tot+' 项次（含表演，不含可选）';$('progBar').style.width=(tot?Math.round(dn/tot*100):0)+'%';
+  // 等待列表
+  var rows=RIDES.filter(function(r){return day.parks.indexOf(r.p)>=0}).sort(function(a,b){return (a.p===st.park?0:1)-(b.p===st.park?0:1)});
+  $('waitList').innerHTML=rows.map(function(r){var w=waitInfo(st,r),t=target(r,st.day),o=optional(r,st.day),dd=doneOf(st,st.day,r.k);
+    return '<li><div><b>'+esc(r.zh)+'</b>'+(t||o?' <span class="small">'+dd+'/'+t+(o?'+'+o:'')+'</span>':' <span class="small">今天不在计划</span>')+'<br><span class="src">'+PARKS[r.p].zh+' · '+esc(srcTxt(w.src,w.age))+(w.srOpen===true?' · SR 开':'')+'</span></div><button type="button" class="'+wcls(w.v,w.closed,w.src==='stale'||w.src==='typ')+'" data-wait="'+r.k+'" aria-label="更新'+esc(r.zh)+'等待">'+(w.closed?(w.rain?'雨停':'关'):esc(w.v))+'</button></li>'}).join('');
+  $('attrib').innerHTML=net.src==='qt'?'Powered by <a href="https://queue-times.com/" target="_blank" rel="noopener">Queue-Times.com</a>':net.state==='live'?'等待数据：<a href="https://themeparks.wiki/" target="_blank" rel="noopener">ThemeParks.wiki</a>，约每 5 分钟刷新。':'';
+}
+function heroCard(e,st){
+  var pre=e.preopen?'开园前 · 到门口后第一站':'现在去';
+  if(e.kind==='show')return '<div class="card hero"><div class="lbl">'+pre+'</div><div class="name">'+esc(e.s.zh)+'</div><div class="chips"><span class="chip q-show">表演</span><span class="chip">'+esc(PARKS[e.s.p].zh)+'</span></div><div class="big"><b>'+hm(e.t)+'</b><span>开场 · 步行 '+e.walk+' 分</span></div><ul class="why">'+e.reasons.map(function(x){return '<li>'+esc(x)+'</li>'}).join('')+'</ul><div class="acts"><button type="button" class="primary" data-done="'+e.s.k+'">看完了</button><button type="button" data-skip="'+e.s.k+'">先跳过</button></div></div>';
+  var r=e.r,cross=e.cross?'<button type="button" data-train="'+r.p+'">坐火车到'+PARKS[r.p].zh+'了</button>':'';
+  return '<div class="card hero"><div class="lbl">'+pre+'</div><div class="name">'+esc(r.zh)+'</div><div class="chips">'+qchip(e.queue)+'<span class="chip">'+esc(PARKS[r.p].zh)+'</span><span class="chip">'+(e.isOpt?'可选':'还差 '+e.remaining+' 次')+'</span></div><div class="big"><b>'+esc(e.wait)+'</b><span>分钟'+(e.queue!=='standby'?'（普通队 '+esc(e.standby)+'）':'')+' · 步行 '+e.walk+' 分</span></div><p class="src">'+esc(srcTxt(e.src,e.age))+'</p><ul class="why">'+e.reasons.map(function(x){return '<li>'+esc(x)+'</li>'}).join('')+'</ul><p class="small"><b>座位：</b>'+esc(r.seat)+'</p><div class="acts"><button type="button" class="primary" data-done="'+r.k+'">玩完了 +1</button>'+cross+'<button type="button" data-skip="'+r.k+'">先跳过 30 分</button></div></div>';
+}
+function altCard(e,i){
+  if(e.kind==='show')return '<div class="card alt"><div><span class="small">备选 '+i+'</span><div class="n">'+esc(e.s.zh)+'</div><div class="chips"><span class="chip q-show">表演 '+hm(e.t)+'</span></div><span class="small">'+esc(e.reasons[0])+'</span></div><div class="w">'+hm(e.t)+'</div><div class="acts" style="grid-column:1/-1"><button type="button" data-done="'+e.s.k+'">看完了</button></div></div>';
+  return '<div class="card alt"><div><span class="small">备选 '+i+'</span><div class="n">'+esc(e.r.zh)+'</div><div class="chips">'+qchip(e.queue)+'<span class="chip">步行 '+e.walk+' 分</span></div><span class="small">'+esc(e.reasons[0]||'')+'</span></div><div class="w">'+esc(e.wait)+'<span class="small"> 分</span></div><div class="acts" style="grid-column:1/-1"><button type="button" data-done="'+e.r.k+'">玩完了 +1</button><button type="button" data-skip="'+e.r.k+'">先跳过</button></div></div>';
+}
+
+function renderMap(){
+  var st=buildState(),p=mapPark||st.park,P=PARKS[p];
+  $('mapTitle').textContent=P.zh+' · '+P.en;
+  var day=dayById(st.day);$('otherParkBtn').style.display=day.parks.length>1?'':'none';
+  var pts=RIDES.filter(function(r){return r.p===p}).map(function(r){return {r:r,ll:r.ll}}).concat(SHOWS.filter(function(s){return s.p===p}).map(function(s){return {s:s,ll:s.ll}}));
+  var all=pts.map(function(x){return x.ll}).concat([P.gate]);if(P.station)all.push(P.station);
+  var me=(S.pos&&S.pos.park===p)?S.pos.ll:(p===st.park?st.pos:null);if(me&&dist(me,P.gate)<1500)all.push(me);
+  var la=all.map(function(a){return a[0]}),lo=all.map(function(a){return a[1]});
+  var minLa=Math.min.apply(0,la),maxLa=Math.max.apply(0,la),minLo=Math.min.apply(0,lo),maxLo=Math.max.apply(0,lo);
+  var W=Math.max(300,Math.min(720,$('mapBox').clientWidth||360)),padX=W<480?62:90,padY=40;
+  var kx=Math.cos(minLa*Math.PI/180),sx=(maxLo-minLo)*kx,sy=(maxLa-minLa),sc=(W-2*padX)/Math.max(sx,0.0001);
+  var H=Math.round(sy*sc+2*padY);if(H>W*1.5){sc=(W*1.5-2*padY)/sy;H=Math.round(W*1.5)}
+  var offX=(W-sx*sc)/2;
+  function X(ll){return offX+(ll[1]-minLo)*kx*sc}function Y(ll){return H-padY-(ll[0]-minLa)*sc}
+  var rec=p===st.park?recommend(st):{items:[]},rank={};rec.items.forEach(function(e,i){rank[e.kind==='show'?e.s.k:e.r.k]=i+1});
+  var g='<svg width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+esc(P.zh)+'真实坐标地图"><rect width="'+W+'" height="'+H+'" fill="var(--panel2)"/>';
+  var m100=100*sc*(180/Math.PI/6371000);g+='<line x1="12" y1="'+(H-12)+'" x2="'+(12+m100)+'" y2="'+(H-12)+'" stroke="var(--muted)" stroke-width="3"/><text x="12" y="'+(H-18)+'" font-size="13" fill="var(--muted)">100 米</text>';
+  g+='<text x="'+(W-10)+'" y="20" text-anchor="end" font-size="13" font-weight="800" fill="var(--muted)">北 ↑</text>';
+  if(rec.items[0]&&me){var t=rec.items[0],ll=t.kind==='show'?t.s.ll:t.r.ll;if((t.kind==='show'?t.s.p:t.r.p)===p)g+='<line x1="'+X(me)+'" y1="'+Y(me)+'" x2="'+X(ll)+'" y2="'+Y(ll)+'" stroke="#ff5a4e" stroke-width="4" stroke-dasharray="9 7"/>'}
+  var placed=[];pts.forEach(function(x){var cx=X(x.ll),cy=Y(x.ll);for(var it=0;it<12;it++){var moved=false;placed.forEach(function(q){var dx=cx-q[0],dy=cy-q[1],dd=Math.sqrt(dx*dx+dy*dy);if(dd<34){var k=(34-dd)/(dd||1);if(!dd){dx=1;dy=0}cx+=dx*k;cy+=dy*k;moved=true}});if(!moved)break}x.px=[cx,cy];placed.push([cx,cy])});
+  var boxes=[];function hit(b){for(var i=0;i<boxes.length;i++){var c=boxes[i];if(b[0]<c[2]&&b[2]>c[0]&&b[1]<c[3]&&b[3]>c[1])return true}return b[0]<2||b[2]>W-2||b[1]<2||b[3]>H-2}
+  function mark(cx,cy,txt,fill,fg){var w=txt.length*13+14;boxes.push([cx-w/2,cy-12,cx+w/2,cy+12]);return '<rect x="'+(cx-w/2)+'" y="'+(cy-12)+'" width="'+w+'" height="24" rx="6" fill="'+fill+'" stroke="var(--line)"/><text x="'+cx+'" y="'+(cy+5)+'" text-anchor="middle" font-size="13" font-weight="800" fill="'+fg+'">'+txt+'</text>'}
+  g+=mark(X(P.gate),Y(P.gate)-22,'入口（大致）','var(--panel)','var(--ink)');
+  if(P.station)g+=mark(X(P.station),Y(P.station)-24,'火车站','#1747d1','#fff')+'<circle cx="'+X(P.station)+'" cy="'+Y(P.station)+'" r="5" fill="#1747d1"/>';
+  pts.forEach(function(x){var r0=(x.r&&rank[x.r.k])||(x.s&&rank[x.s.k])?18:15;boxes.push([x.px[0]-r0,x.px[1]-r0,x.px[0]+r0,x.px[1]+r0])});
+  var labels='',pins='';
+  pts.sort(function(a,b){var ka=a.r?a.r.k:a.s.k,kb=b.r?b.r.k:b.s.k;return (rank[ka]||9)-(rank[kb]||9)});
+  pts.forEach(function(x){
+    var key=x.r?x.r.k:x.s.k,cx=x.px[0],cy=x.px[1],lab=x.r?x.r.zh.replace(/ .*/,''):x.s.zh.split(' ')[0];
+    var fill,txt;if(x.r){var w=waitInfo(st,x.r);fill=wcol(w.v,w.closed);txt=w.closed?'关':String(w.v)}else{fill='#c8281d';txt='秀'}
+    var rk=rank[key],r0=rk?18:15,inPlan=x.r?(target(x.r,st.day)+optional(x.r,st.day)>0):!!(x.s.day&&x.s.day[st.day]);
+    lab=(rk?rk+' ':'')+lab;var lw=lab.length*13.5+4,cand=[[cx+r0+4,cy-9,'start'],[cx-r0-4-lw,cy-9,'end'],[cx-lw/2,cy+r0+2,'middle'],[cx-lw/2,cy-r0-20,'middle']];
+    for(var i=0;i<cand.length;i++){var c=cand[i],bx=[c[0],c[1],c[0]+lw,c[1]+18];if(!hit(bx)){boxes.push(bx);var tx=c[2]==='start'?c[0]:c[2]==='end'?c[0]+lw:c[0]+lw/2;labels+='<text x="'+tx+'" y="'+(c[1]+14)+'" text-anchor="'+c[2]+'" font-size="13" font-weight="800" fill="var(--ink)" opacity="'+(inPlan?1:.6)+'" paint-order="stroke" stroke="var(--panel2)" stroke-width="4">'+esc(lab)+'</text>';break}}
+    pins+='<g data-pin="'+key+'" role="button" tabindex="0" aria-label="'+esc(lab)+'" style="cursor:pointer;opacity:'+(inPlan?1:.5)+'"><circle cx="'+cx+'" cy="'+cy+'" r="22" fill="transparent"/>'+(rk?'<circle cx="'+cx+'" cy="'+cy+'" r="'+(r0+5)+'" fill="none" stroke="#ff5a4e" stroke-width="3"/>':'')+'<circle cx="'+cx+'" cy="'+cy+'" r="'+r0+'" fill="'+fill+'" stroke="#fff" stroke-width="2.5"/><text x="'+cx+'" y="'+(cy+4.5)+'" text-anchor="middle" font-size="'+(txt.length>2?11:13)+'" font-weight="900" fill="#fff">'+esc(txt)+'</text></g>';
+  });
+  g+=labels+pins;
+  if(me&&dist(me,P.gate)<1500)g+='<circle cx="'+X(me)+'" cy="'+Y(me)+'" r="9" fill="#1747d1" stroke="#fff" stroke-width="3"/>';
+  $('mapBox').innerHTML=g+'</svg>';
+  var gps=S.pos&&S.pos.src==='gps';
+  $('gpsNote').textContent=gps?'蓝点来自你的定位（'+Math.round((Date.now()-S.pos.t)/60000)+' 分钟前）。':'蓝点是你最后玩完的项目位置（没有就是入口）。点「用我的定位」可换成实时位置。名字被挤掉的图钉，点一下看详情。';
+}
+function renderList(){
+  var st=buildState(),h='';
+  DAYS.forEach(function(d){
+    var items=RIDES.filter(function(r){return target(r,d.k)+optional(r,d.k)>0}).concat(SHOWS.filter(function(s){return (s.day&&s.day[d.k])}));
+    h+='<details'+(d.k===st.day?' open':'')+'><summary>'+esc(d.zh)+' · '+esc(d.sub)+'</summary><ul class="ck">'+items.map(function(r){var isR=r.typ!=null,t=isR?target(r,d.k):r.day[d.k],o=isR?optional(r,d.k):0,dn=doneOf(st,d.k,r.k);
+      return '<li class="'+(dn>=Math.max(t,1)?'done':'')+'"><div><span class="nm"><b>'+esc(r.zh)+'</b></span><span class="tag t-'+(r.prio||'want')+'">'+({must:'必玩',want:'想玩',route:'顺路',opt:'可选'}[r.prio]||'')+'</span><br><span class="small">'+PARKS[r.p].zh+(t?' · 目标 '+t:' · 可选')+(o&&t?'（可选 +'+o+'）':'')+(r.k==='hagrid'?' · 两天合计已玩 '+(doneOf(st,'d1','hagrid')+doneOf(st,'d2','hagrid'))+' 次':'')+'</span></div><div class="ctr"><button type="button" data-dec="'+d.k+':'+r.k+'" aria-label="撤销一次">−</button><b>'+dn+'/'+(t||'选')+'</b><button type="button" data-inc="'+d.k+':'+r.k+'" aria-label="记一次">＋</button></div></li>'}).join('')+'</ul></details>';
+  });
+  $('ckBox').innerHTML=h;
+}
+
+// ===== 攻略（原内容，按 2 人改写）=====
+var TL={
+ d1:{intro:'无速通日：大项靠 Single Rider 和错峰。禁忌之旅、绿巨人、蜘蛛侠、古灵阁、木乃伊、变形金刚都有可靠的 SR；VelociCoaster 和金刚的 SR 已关闭，只能排普通队，放在开园上午和傍晚低谷。没有提前入园，不要开园冲海格——海格今天排两次：14:00 后低谷一次＋闭园前最后一小时一次。跨园靠霍格沃茨特快（需 Park-to-Park 票），去回程剧情不同。',items:[
+ ['08:30','到冒险岛门口排队','无 Early Park Admission，目标只是站在开园队伍前段。'],
+ ['09:00','① 绿巨人 · SR','四座一排，SR 填空位极快。金属探测：随身物品全入柜。'],
+ ['09:25','② 蜘蛛侠 · SR','普通队 ≤20 分钟时别走 SR——不省时间，还把你们 2 人拆开。'],
+ ['09:55','③ 金刚 · 普通队','趁上午队短（35–60 分）拿下，排队区布景完整看一遍。'],
+ ['10:40','④ VelociCoaster · 普通队','上午 11 点前是相对低谷；2 人同排，能等就等最后一排。显示 >90 分钟就放弃，留给明天速通。'],
+ ['11:30','⑤ 侏罗纪漂流 · SR 可用','必湿，穿速干衣或带备用上衣。'],
+ ['12:10','⑥ 禁忌之旅 · 首刷普通队','邓布利多办公室、胖夫人画像、分院帽都在动线上，SR 会全部跳过。'],
+ ['13:10','午餐 · 三把扫帚','App 移动点餐；黄油啤酒选冷冻版。'],
+ ['14:00','⑦ 霍格沃茨特快 → 影城','霍格莫德站上车，去回程剧情不同。'],
+ ['14:30','⑧ 古灵阁 · 首刷普通队','先看火龙喷火，再走完整普通队看妖精大厅；二刷留给 SR 或明天速通。'],
+ ['15:30 前后','⑨ 谍影重重（表演）','下午高峰躲进剧场；三天里优先级最高的表演，提前 20 分钟入场。今天对不上场次，明天必须补。'],
+ ['16:30','⑩ 木乃伊 · SR','SR 省时最明显的项目之一。'],
+ ['17:00','⑪ 变形金刚 · SR','黑衣人的 SR 时开时关，路过开着就顺手刷。'],
+ ['17:40','⑫ 霍格沃茨特快 → 回冒险岛','回程剧情不同。'],
+ ['18:15','⑬ 海格 #1 · 只能普通队','傍晚通常 55–85 分钟。2 人一排：一人摩托一人边斗，下次交换。'],
+ ['19:30','⑭ 禁忌之旅 · 二刷 SR','布景已看全，SR 拆开坐，几分钟解决。'],
+ ['闭园前 1 小时','⑮ 海格 #2','显示等待会虚高，实际通常 45–65 分钟；闭园前进队就能玩到。']]},
+ d2:{intro:'Unlimited 日：除海格外全程走 Express、想刷几遍刷几遍，昨天漏掉的项目和表演今天补齐。2 人走 Express 可以同排。海格照旧只能普通队：下午低谷刷两天里的第 3 次，闭园前第 4 次视体力。',items:[
+ ['08:40','到冒险岛门口','有速通不用拼开园，早到让上午连刷更从容。'],
+ ['09:00','① 绿巨人 #1 · Express','金属探测：随身物品全入柜。'],
+ ['09:25','② 末日博士 · Express','弹射跳楼机，昨天没排，今天补。'],
+ ['09:50','③ 蜘蛛侠 · Express','昨天 SR 拆开坐，今天 2 人同排再看一遍。'],
+ ['10:20','④ 金刚 · Express','布景昨天看全，今天直达骑乘。'],
+ ['10:50','⑤ 侏罗纪漂流（可选）','不想再湿就跳过，把次数让给过山车。'],
+ ['11:20','⑥ VelociCoaster #1＋#2 连刷','一遍最后一排、一遍第一排（前排请求队多等 5–10 分钟）。第三遍留给夜骑。'],
+ ['12:25','⑦ 禁忌之旅 #1 · Express','4 人长椅 2 人同坐。'],
+ ['13:00','午餐 · 三把扫帚','吃饱歇够，下午只剩海格需要排队。'],
+ ['14:05','⑧ 海格 #3 · 普通队','14:00 后的回落窗口。昨天坐边斗的今天坐摩托。'],
+ ['15:15','⑨ 霍格沃茨特快 → 影城','速通也覆盖火车。'],
+ ['15:45','⑩ 古灵阁 ×2 · Express','先看一眼火龙喷火，再连刷两遍。'],
+ ['16:35','⑪ 木乃伊 ×2 · Express','火焰天花板和倒退段第二遍看门道。'],
+ ['17:20','⑫ 变形金刚 ×2 · Express','速通 5 分钟级。'],
+ ['18:05','⑬ 黑衣人＋辛普森 · Express','黑衣人结尾红色按钮有大分。'],
+ ['18:50 前后','⑭ 补表演','谍影重重若昨天错过今天必须补；恐怖化妆秀同区步行 2 分钟。'],
+ ['19:40','⑮ 霍格沃茨特快 → 回冒险岛','赶夜骑窗口。'],
+ ['20:10–闭园','⑯ 夜骑：VelociCoaster #3 → 绿巨人 #2 → 禁忌之旅 #2','VelociCoaster 夜骑贴湖面灯光翻滚。'],
+ ['闭园前 1 小时','⑰ 海格 #4（可选）','体力还行就去；3 次已达标，不勉强。']]},
+ d3:{intro:'Epic 无提前入园、无速通，全天靠普通队＋Single Rider。两条铁律：星尘至少 2 次（上午绿轨、天黑后黄轨，下午可选第 3 次）；魔法部之战放全天最后，闭园前约 1 小时进队。',items:[
+ ['08:10','到 Epic 门口','DoubleTree 打车约 15 分钟。目标是站在开园队伍前 1/4。'],
+ ['开园+0','① 大金刚矿车 · 普通队','开园第一目标，SR 有时更慢，不走。'],
+ ['开园+55分','② 马里奥卡丁车','2 人＋另外 2 位游客同车；普通队 >60 分钟就走 SR（会分开坐）。'],
+ ['开园+1h50','③ 星尘 #1（绿轨）','2 人同排，尽量等最后一排。金属探测：手机钥匙入柜。'],
+ ['12:10','午餐 · 任天堂／枢纽区','App 移动点餐。'],
+ ['13:00','④ 驯龙滑翔翼','午后 Berk 队回落；旁边龙骑士竞速队短就顺手玩。'],
+ ['14:10 前后','⑤ 驯龙秀','下午场避峰，提前 20 分钟入场。'],
+ ['15:10','⑥ 怪兽实验 · SR 可用','全园口碑第一梯队，通常 15–35 分钟。'],
+ ['15:55','⑦ 狼人诅咒 · SR 可用','队短顺路拿下。'],
+ ['16:40 前后','⑧ 神奇动物马戏','只看秀，魔法部之战先不排。'],
+ ['17:40','晚餐','下午路过星尘且队短，可走 SR 补可选第 3 次。'],
+ ['约 18:30','⑨ 星尘 #2（黄轨 · 亮灯）','和上午绿轨凑成一对。'],
+ ['闭园前约 1 小时','⑩ 魔法部之战 · 普通队','全天最短时段；第一次走完整普通队看魔法部大厅。']]}
+};
+function renderGuide(){
+  var h='';
+  h+='<div class="banner red"><b>海格 1 月用不了任何快通。</b>2026 年 7 月 1 日起退出 Express；它的 SR 经常关闭、只能坐边斗、可能比普通队还慢。两天给海格排了 14:00 后低谷和闭园前最后 1 小时。没有提前入园，不要开园冲海格。</div>';
+  h+='<div class="banner"><b>两园不能用 Express：</b>海格、Pteranodon Flyers、Raptor Encounter、两家 Ollivanders。Popeye 激流 2027 年 1 月维修关闭。</div>';
+  h+='<div class="banner green"><b>侏罗纪漂流赶得上：</b>大修后推迟到 2026 年 12 月 17 日重开，出发前在 App 确认当日状态。</div>';
+  h+='<div class="banner blue"><b>先自查票面：</b>双园两天要是 Park-to-Park 才能跨园、坐霍格沃茨特快；Unlimited 速通要是 2-Park 且日期是 1/13；Epic 没买速通。</div>';
+  DAYS.forEach(function(d){var T=TL[d.k];h+='<details><summary>'+esc(d.zh)+' · 原攻略时间线</summary><p class="small">'+esc(T.intro)+'</p><ul class="tl">'+T.items.map(function(i){return '<li><span class="t">'+esc(i[0])+'</span><span><b>'+esc(i[1])+'</b><br><span class="small">'+esc(i[2])+'</span></span></li>'}).join('')+'</ul></details>'});
+  h+='<details><summary>每个项目：座位、2 人坐法、队伍规则</summary>'+RIDES.map(function(r){return '<div class="ref"><b>'+esc(r.zh)+'</b> <span class="small">'+esc(r.en)+' · '+PARKS[r.p].zh+'</span><br><span class="small">1 月典型等待约 '+r.typ+' 分 · 速通（1/13）：'+(r.p==='epic'?'未购买':r.ex?'可用':'不可用')+' · SR：'+({yes:'可靠',no:'没有',bad:'有但别用',mid:'时开时关'}[r.sr])+'</span><p><b>最刺激座位：</b>'+esc(r.seat)+'</p><p><b>2 人提示：</b>'+esc(r.two)+'</p></div>'}).join('')+'</details>';
+  h+='<details><summary>表演（参考场次）</summary>'+SHOWS.map(function(s){return '<div class="ref"><b>'+esc(s.zh)+'</b> <span class="small">'+PARKS[s.p].zh+'</span><br><span class="small">参考场次：'+s.times.join(' / ')+'</span><p>'+esc(s.note)+'</p></div>'}).join('')+'<p class="small">2027 年 1 月官方场次未发布，以上是近年规律；实时模式下自动换成 API 当天场次。表演不接受 SR；谍影重重和两个 Epic 大秀接受 Express。</p></details>';
+  h+='<details><summary>2 人同行提示</summary><ul class="why"><li><b>等位：</b>想坐最刺激的位置，在上车口跟工作人员说等前排或后排，一般靠边等下一班。</li><li><b>座位：</b>一排 2 人的项目（海格、VelociCoaster、星尘、驯龙滑翔翼）走普通队或速通都能同排；海格一人摩托一人边斗，第二次交换。</li><li><b>Single Rider：</b>进单人通道就会被拆开坐不同车次。首刷想同坐的项目（魔法部、古灵阁、禁忌之旅）第一遍走普通队或速通。</li><li><b>马里奥卡丁车：</b>一车 4 人，你们会和另外 2 位游客同车。</li><li><b>存包：</b>绿巨人、VelociCoaster、星尘、海格、禁忌之旅、古灵阁都要存包（骑乘期间免费）。金属探测项目两人的手机都要入柜，约好出口集合。</li><li><b>晕车：</b>禁忌之旅、蜘蛛侠、马里奥卡丁车、辛普森排在饭后 1 小时以外。</li><li><b>天气：</b>1 月 10–20°C，早晚凉。雷雨会关停户外过山车，立刻转室内：怪兽实验、魔法部、禁忌之旅、古灵阁、表演；雨停后户外项目重开时队最短。</li><li><b>电量：</b>全天靠手机，2 人至少带 1 块充电宝。</li></ul></details>';
+  h+='<details><summary>出发前清单</summary><ul class="why"><li>票面：双园 Park-to-Park；Unlimited 速通日期 1/13、覆盖 2-Park</li><li>App 复查：海格速通状态、侏罗纪漂流开放、三天开闭园时间（填进本页「设置」）</li><li>侏罗纪漂流日带速干衣或备用上衣；每天一件薄外套</li><li>充电宝、防晒、晕车药（禁忌之旅前 30 分钟吃）</li><li>闹钟：Epic 日 07:30，其余两天 07:45</li><li>用测试模式把三天各演练一遍</li></ul></details>';
+  h+='<details><summary>数据来源与口径</summary><p class="small">实时等待、开放状态、Single Rider、表演场次、坐标：<a href="https://themeparks.wiki/" target="_blank" rel="noopener">ThemeParks.wiki</a> 公开 API（备用 <a href="https://queue-times.com/" target="_blank" rel="noopener">Queue-Times.com</a>，使用时页面会显示 Powered by Queue-Times.com）。项目坐标 2026-11-30 抓取；入口位置为大致位置。典型等待、速通名单、SR 状态、座位建议沿用原攻略（2026-11-28 版），规则类信息出发前再核对一次。拿不到实时数据时自动用典型值＋手动输入。</p></details>';
+  $('guideBox').innerHTML=h;
+}
+function renderAll(){renderStatus();renderSegs();if(VIEW==='now')renderNow();if(VIEW==='map')renderMap();if(VIEW==='list')renderList();if(VIEW==='guide')renderGuide()}
+
+// ===== 弹层 =====
+function openSheet(html){$('sheetBox').innerHTML=html;$('sheet').classList.add('on');var f=$('sheetBox').querySelector('button');if(f)f.focus()}
+function closeSheet(){$('sheet').classList.remove('on')}
+function waitSheet(k){
+  var r=rideById(k),s=showById(k);
+  if(s){openSheet('<h2 style="margin-top:0">'+esc(s.zh)+'</h2><p class="small">'+PARKS[s.p].zh+'</p><p>'+esc(s.note)+'</p><p class="small">参考场次：'+s.times.join(' / ')+'</p><div class="acts"><button type="button" class="primary" data-done="'+s.k+'">看完了</button><button type="button" data-close="1">关闭</button></div>');return}
+  var st=buildState(),w=waitInfo(st,r),M=S.manual[k]||{};
+  openSheet('<h2 style="margin-top:0">'+esc(r.zh)+'</h2><p class="small">'+esc(r.en)+' · '+PARKS[r.p].zh+' · 现在显示 '+(w.closed?'关闭':w.v+' 分')+'（'+esc(srcTxt(w.src,w.age))+'）</p><label>官方 App 上看到的普通队等待（分钟）</label><div class="grid5">'+[5,10,15,20,25,30,40,45,60,75,90,105,120,150,180].map(function(v){return '<button type="button" data-setw="'+k+':'+v+'">'+v+'</button>'}).join('')+'</div><div class="row2"><input type="number" inputmode="numeric" min="0" max="300" id="wIn" placeholder="其他分钟数" aria-label="其他分钟数"><button type="button" data-setw-in="'+k+'">保存</button></div><div class="row2" style="margin-top:8px"><button type="button" data-closed="'+k+'">'+(M.closed?'标记为已重开':'标记为关闭/停运')+'</button>'+(r.sr==='yes'||r.sr==='mid'?'<button type="button" data-sr="'+k+'">'+(M.srOpen===false?'SR 已重开':'SR 关了')+'</button>':'')+'</div><p><b>座位：</b>'+esc(r.seat)+'</p><p><b>2 人提示：</b>'+esc(r.two)+'</p><div class="acts"><button type="button" class="primary" data-done="'+k+'">玩完了 +1</button><button type="button" data-close="1">关闭</button></div>');
+}
+function settingsSheet(){
+  var st=buildState(),d=st.day,h=st.hours,t=S.test;
+  openSheet('<h2 style="margin-top:0">设置</h2><h3>'+esc(dayById(d).zh)+' 开闭园时间</h3><p class="small">'+(h.src==='api'?'来自 API':'默认 9:00–21:00，出发前按官方 App 改')+'</p><div class="row2"><label>开园<input type="time" id="hOpen" value="'+hm(h.open)+'"></label><label>闭园<input type="time" id="hClose" value="'+hm(h.close)+'"></label></div><button type="button" id="hSave" style="margin-top:8px;width:100%">保存开闭园时间</button><h3>测试模式（演练用）</h3><div class="row2"><label><input type="checkbox" id="tOn" '+(t.on?'checked':'')+' style="min-height:auto;width:22px;height:22px;vertical-align:-4px"> 开启</label><label><input type="checkbox" id="tRain" '+(t.rain?'checked':'')+' style="min-height:auto;width:22px;height:22px;vertical-align:-4px"> 下雨</label><label><input type="checkbox" id="tMock" '+(t.mock?'checked':'')+' style="min-height:auto;width:22px;height:22px;vertical-align:-4px"> 模拟等待</label></div><div class="row2" style="margin-top:8px"><label>日期<select id="tDate">'+DAYS.map(function(x){return '<option value="'+x.date+'"'+(x.date===t.date?' selected':'')+'>'+x.zh+'</option>'}).join('')+'</select></label><label>时间<input type="time" id="tTime" value="'+esc(t.time)+'"></label></div><div class="acts" style="margin-top:10px"><button type="button" class="primary" id="tSave">应用</button><button type="button" id="refreshBtn">立即刷新数据</button></div><h3>数据</h3><button type="button" id="resetBtn" style="width:100%">清空完成记录和手动数据</button><div id="resetConfirm"></div><div class="acts" style="margin-top:12px"><button type="button" data-close="1">关闭</button></div>');
+}
+
+// ===== 事件 =====
+function bump(d,k,n){S.done[d]=S.done[d]||{};S.done[d][k]=Math.max(0,(S.done[d][k]||0)+n);var r=rideById(k)||showById(k);if(n>0&&r){S.pos={park:r.p,ll:r.ll,t:Date.now(),src:'done'};if(d!=='d3'&&(d==='d1'||d==='d2'))S.park[d]=r.p}if(S.skip[k])delete S.skip[k];save();renderAll()}
+document.addEventListener('click',function(ev){
+  var b=ev.target.closest('button,[data-pin]');if(!b)return;var st=buildState(),A=function(n){return b.getAttribute(n)};
+  if(A('data-v')){VIEW=A('data-v');document.querySelectorAll('.tabbar button').forEach(function(x){x.setAttribute('aria-selected',String(x===b))});document.querySelectorAll('.view').forEach(function(v){v.classList.toggle('on',v.id==='v-'+VIEW)});if(VIEW==='map')mapPark=null;renderAll();window.scrollTo(0,0);return}
+  if(A('data-day')){var dk=A('data-day');S.day=dk;mapPark=null;if(S.test.on){S.test.date=dayById(dk).date}else if(curDay().auto){S.dayPick={d:dk,date:parkNow().date}}save();renderAll();return}
+  if(A('data-park')){S.park[st.day]=A('data-park');S.pos=null;save();renderAll();return}
+  if(A('data-done')){bump(st.day,A('data-done'),1);closeSheet();return}
+  if(A('data-skip')){S.skip[A('data-skip')]=st.now+30;save();renderAll();return}
+  if(A('data-train')){var p=A('data-train');S.park[st.day]=p;S.pos={park:p,ll:PARKS[p].station,t:Date.now(),src:'train'};S.done[st.day]['train']=(S.done[st.day]['train']||0)+1;save();renderAll();return}
+  if(A('data-inc')){var a=A('data-inc').split(':');bump(a[0],a[1],1);return}
+  if(A('data-dec')){var a2=A('data-dec').split(':');bump(a2[0],a2[1],-1);return}
+  if(A('data-wait')){waitSheet(A('data-wait'));return}
+  if(A('data-pin')){waitSheet(A('data-pin'));return}
+  if(A('data-setw')){var x=A('data-setw').split(':');S.manual[x[0]]=Object.assign({},S.manual[x[0]],{standby:+x[1],t:parkNow().abs,closed:false});save();closeSheet();renderAll();return}
+  if(A('data-setw-in')){var v=parseInt($('wIn').value,10);if(!(v>=0&&v<=300)){$('wIn').focus();return}var k=A('data-setw-in');S.manual[k]=Object.assign({},S.manual[k],{standby:v,t:parkNow().abs,closed:false});save();closeSheet();renderAll();return}
+  if(A('data-closed')){var k2=A('data-closed'),M=S.manual[k2]||{};S.manual[k2]=Object.assign({},M,{closed:!M.closed,t:parkNow().abs,standby:M.standby!=null?M.standby:rideById(k2).typ});save();closeSheet();renderAll();return}
+  if(A('data-sr')){var k3=A('data-sr'),M3=S.manual[k3]||{};S.manual[k3]=Object.assign({},M3,{srOpen:M3.srOpen===false?true:false,t:parkNow().abs,standby:M3.standby!=null?M3.standby:rideById(k3).typ});save();closeSheet();renderAll();return}
+  if(A('data-close')){closeSheet();return}
+  if(b.id==='gearBtn'){settingsSheet();return}
+  if(b.id==='dstat'){refresh(true);return}
+  if(b.id==='hSave'){var o=toMin($('hOpen').value||'09:00'),c=toMin($('hClose').value||'21:00');var p2=st.day==='d3'?'epic':st.park;S.hours[st.day+':'+p2]={open:o,close:c,manual:true};if(st.day!=='d3'){var other=dayById(st.day).parks.filter(function(q){return q!==p2})[0];if(!S.hours[st.day+':'+other]||!S.hours[st.day+':'+other].manual)S.hours[st.day+':'+other]={open:o,close:c,manual:true}}save();closeSheet();renderAll();return}
+  if(b.id==='tSave'){S.test={on:$('tOn').checked,rain:$('tRain').checked,mock:$('tMock').checked,date:$('tDate').value,time:$('tTime').value||'09:00'};if(S.test.on){var dd=DAYS.filter(function(x){return x.date===S.test.date})[0];if(dd)S.day=dd.k}save();closeSheet();renderAll();return}
+  if(b.id==='refreshBtn'){closeSheet();refresh(true);return}
+  if(b.id==='resetBtn'){$('resetConfirm').innerHTML='<p>确定清空三天的完成记录、手动等待和跳过记录吗？测试设置保留。</p><button type="button" id="resetYes" class="primary" style="width:100%">确定清空</button>';return}
+  if(b.id==='resetYes'){var t=S.test;S=blank();S.test=t;save();closeSheet();renderAll();return}
+  if(b.id==='otherParkBtn'){var ps=dayById(st.day).parks;mapPark=ps.filter(function(q){return q!==(mapPark||st.park)})[0];renderMap();return}
+  if(b.id==='gpsBtn'){
+    if(!navigator.geolocation){$('gpsNote').textContent='这个浏览器不支持定位。';return}
+    $('gpsNote').textContent='正在定位…';
+    try{navigator.geolocation.getCurrentPosition(function(p){var ll=[p.coords.latitude,p.coords.longitude],best=null,bd=1e9;Object.keys(PARKS).forEach(function(k){var dd=dist(ll,PARKS[k].gate);if(dd<bd){bd=dd;best=k}});if(bd>2500){$('gpsNote').textContent='你离园区还有 '+(bd/1000).toFixed(1)+' 公里，进园后再定位。';return}S.pos={park:best,ll:ll,t:Date.now(),src:'gps'};if(st.day!=='d3'&&dayById(st.day).parks.indexOf(best)>=0)S.park[st.day]=best;save();renderAll()},function(){$('gpsNote').textContent='定位被拒绝或不可用。蓝点继续用你最后玩完的项目位置。'},{enableHighAccuracy:true,timeout:10000,maximumAge:60000})}catch(e){$('gpsNote').textContent='定位不可用。'}
+    return}
+});
+document.addEventListener('keydown',function(e){if(e.key==='Escape')closeSheet();var p=e.target.closest&&e.target.closest('[data-pin]');if(p&&(e.key==='Enter'||e.key===' ')){e.preventDefault();waitSheet(p.getAttribute('data-pin'))}});
+$('sheet').addEventListener('click',function(e){if(e.target.id==='sheet')closeSheet()});
+renderAll();refresh();
+var rsz;window.addEventListener('resize',function(){clearTimeout(rsz);rsz=setTimeout(function(){if(VIEW==='map')renderMap()},200)});
+setInterval(function(){if(!S.test.on)refresh()},5*60000);
+setInterval(function(){renderStatus();if(VIEW==='now')renderNow()},30000);
+}
+</script>
+</body>
+</html>
