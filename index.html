@@ -1019,7 +1019,7 @@ function planMode(d){return (S.mode&&S.mode[d])||'auto'}
 function getPlan(st){var L=myList(st.day);if(planMode(st.day)==='mine'&&L.length)return planMine(st,L);return planDay(st)}
 
 // ===== 地图（重做）=====
-var LM=null,LG=null,LPARK=null,LFS=false,LTILE=null;
+var LTILEFB=false;var LM=null,LG=null,LPARK=null,LFS=false,LTILE=null;
 var ZONES={
  epic:[['超级任天堂世界',['minecart','mariokart','toadstool']],['黑暗宇宙',['monsters','werewolf','burningblade']],['博克岛',['hiccup','rally','dragonshow','meadhall']],['魔法部',['ministry','cirque','sirene']],['星空公园',['stardust','oakstar','goodnight']]],
  ioa:[['漫威英雄岛',['hulk','spider','doom']],['侏罗纪公园',['velo','river','thunderfalls']],['骷髅岛',['kong']],['霍格莫德',['fj','hagrid','threebroom','hogshead']],['失落大陆',['mythos']],['苏斯地带',['greeneggs']]],
@@ -1046,8 +1046,14 @@ function renderMapLeaflet(){
   var box=$('mapBox'),dark=isDark();
   if(!LM){box.innerHTML='<div id="lmap" role="application" aria-label="园区地图"></div><button type="button" class="fsbtn" id="fsBtn">'+(LFS?'退出全屏':'全屏')+'</button><div class="nextcard" id="nextCard"></div>';
     LM=L.map('lmap',{zoomControl:true,attributionControl:true,maxZoom:20});LG=L.layerGroup().addTo(LM);LTILE=null}
-  var tileUrl='https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-  if(!LTILE){LTILE=L.tileLayer(tileUrl,{maxZoom:20,maxNativeZoom:19,className:'osmtiles',attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> 贡献者 · 步道数据 OSM（ODbL）'}).addTo(LM)}
+  var CK='cb1_5l30_1_f2ae5da1c6dd89467db65efd';
+  var want=LTILEFB?'osm':(dark?'dark_all':'voyager');
+  if(!LTILE||LTILE._kind!==want){if(LTILE)LM.removeLayer(LTILE);
+    var osmAttr='© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> 贡献者 · 步道数据 OSM（ODbL）';
+    if(want==='osm'){LTILE=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:20,maxNativeZoom:19,className:'osmtiles',attribution:osmAttr})}
+    else{LTILE=L.tileLayer('https://basemaps.cartocdn.com/rastertiles/'+want+'/{z}/{x}/{y}{r}.png?key='+CK,{maxZoom:20,maxNativeZoom:20,attribution:osmAttr.replace(' · 步道',' · © <a href="https://carto.com/attributions">CARTO</a> · 步道')});
+      var errs=0;LTILE.on('tileerror',function(){if(++errs>=4&&!LTILEFB){LTILEFB=true;renderMapLeaflet()}})}
+    LTILE._kind=want;LTILE.addTo(LM)}
   document.getElementById('lmap').classList.toggle('darktiles',!!dark);
   LG.clearLayers();
   // 园区外调暗 + 片区名
