@@ -2,7 +2,7 @@
 
 输出 data/paths-<park>.json：
   {"src": 署名, "date": 抓取日期, "nodes": [[lat,lng],...], "edges": [[i,j,米],...], "stats": {...}}
-只保留最大连通分量，保证任意两点之间都走得通。
+保留主路网，并把 60 米内的小分量补接上（补接边标 1），保证任意两点之间都走得通。
 数据 © OpenStreetMap contributors，ODbL 许可。
 """
 import json, math, sys, time, urllib.parse, urllib.request, datetime, collections
@@ -64,29 +64,52 @@ def build(osm):
                 continue
             k = (min(i, j), max(i, j))
             edges[k] = round(dist(nodes[i], nodes[j]), 1)
-    # 最大连通分量
+    # 连通分量：OSM 里有些步道没连上（例如入口闸口、未画完的路口），
+    # 把 60 米内能接上的小分量用「补接边」连到主路网，补接边在 edges 里第 4 个值标 1
     adj = collections.defaultdict(list)
     for (i, j) in edges:
         adj[i].append(j); adj[j].append(i)
-    seen, best = set(), []
-    for s in range(len(nodes)):
-        if s in seen or s not in adj:
+    comp_of, comps = {}, []
+    for s0 in range(len(nodes)):
+        if s0 in comp_of or s0 not in adj:
             continue
-        comp, stack = [], [s]
-        seen.add(s)
+        cid = len(comps); comp, stack = [], [s0]; comp_of[s0] = cid
         while stack:
             u = stack.pop(); comp.append(u)
             for v in adj[u]:
-                if v not in seen:
-                    seen.add(v); stack.append(v)
-        if len(comp) > len(best):
-            best = comp
-    keep = sorted(best)
+                if v not in comp_of:
+                    comp_of[v] = cid; stack.append(v)
+        comps.append(comp)
+    comps.sort(key=len, reverse=True)
+    main_set = set(comps[0]) if comps else set()
+    stitched = 0
+    changed = True
+    rest = [c for c in comps[1:] if len(c) >= 4]
+    while changed:
+        changed = False
+        for c in list(rest):
+            best = None
+            for u in c:
+                for v in main_set:
+                    dd = dist(nodes[u], nodes[v])
+                    if dd <= 60 and (best is None or dd < best[0]):
+                        best = (dd, u, v)
+            if best:
+                edges[(min(best[1], best[2]), max(best[1], best[2]))] = (round(best[0], 1), 1)
+                main_set.update(c); rest.remove(c); stitched += 1; changed = True
+    keep = sorted(main_set)
     remap = {o: n for n, o in enumerate(keep)}
     out_nodes = [nodes[o] for o in keep]
-    out_edges = [[remap[i], remap[j], d] for (i, j), d in edges.items() if i in remap and j in remap]
+    out_edges = []
+    for (i, j), d in edges.items():
+        if i in remap and j in remap:
+            if isinstance(d, tuple):
+                out_edges.append([remap[i], remap[j], d[0], 1])
+            else:
+                out_edges.append([remap[i], remap[j], d])
     return out_nodes, out_edges, {"ways": sum(1 for e in osm.get("elements", []) if e.get("type") == "way"),
-                                  "all_nodes": len(nodes), "kept_nodes": len(out_nodes), "edges": len(out_edges)}
+                                  "all_nodes": len(nodes), "kept_nodes": len(out_nodes), "edges": len(out_edges),
+                                  "components": len(comps), "stitched": stitched}
 
 def main():
     today = datetime.date.today().isoformat()
