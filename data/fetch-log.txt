@@ -10,18 +10,6 @@ Retry your request using exponential backoff: wait a short interval, then retry.
 If the request fails again, double the wait time and retry again.
 
 ## F
-epic: {'ways': 330, 'all_nodes': 1867, 'kept_nodes': 1393, 'edges': 1492, 'components': 26, 'stitched': 10}
-https://overpass-api.de/api/interpreter 第1次: <HTTPError 502: 'Bad Gateway'> # 502 Gateway Timeout
-
-This Overpass API server is currently at capacity. All query workers are busy
-and the request queue is full.
-
-## What to do
-
-Retry your request using exponential backoff: wait a short interval, then retry.
-If the request fails again, double the wait time and retry again.
-
-## F
 https://overpass-api.de/api/interpreter 第2次: <HTTPError 502: 'Bad Gateway'> # 502 Gateway Timeout
 
 This Overpass API server is currently at capacity. All query workers are busy
@@ -33,5 +21,50 @@ Retry your request using exponential backoff: wait a short interval, then retry.
 If the request fails again, double the wait time and retry again.
 
 ## F
-ioa: {'ways': 499, 'all_nodes': 2825, 'kept_nodes': 2723, 'edges': 2880, 'components': 65, 'stitched': 28}
-usf: {'ways': 560, 'all_nodes': 3655, 'kept_nodes': 3536, 'edges': 3840, 'components': 103, 'stitched': 85}
+https://overpass-api.de/api/interpreter 第3次: <HTTPError 502: 'Bad Gateway'> # 502 Gateway Timeout
+
+This Overpass API server is currently at capacity. All query workers are busy
+and the request queue is full.
+
+## What to do
+
+Retry your request using exponential backoff: wait a short interval, then retry.
+If the request fails again, double the wait time and retry again.
+
+## F
+https://overpass.private.coffee/api/interpreter 第1次: JSONDecodeError('Expecting value: line 1 column 1 (char 0)') 
+https://overpass.private.coffee/api/interpreter 第2次: JSONDecodeError('Expecting value: line 1 column 1 (char 0)') 
+https://overpass.private.coffee/api/interpreter 第3次: JSONDecodeError('Expecting value: line 1 column 1 (char 0)') 
+https://maps.mail.ru/osm/tools/overpass/api/interpreter 第1次: <HTTPError 504: 'Gateway Time-out'> <html>
+<head><title>504 Gateway Time-out</title></head>
+<body>
+<center><h1>504 Gateway Time-out</h1></center>
+<hr><center>nginx</center>
+</body>
+</html>
+
+epic: {'ways': 148, 'all_nodes': 939, 'kept_nodes': 846, 'edges': 886, 'components': 19, 'stitched': 7}
+https://overpass-api.de/api/interpreter 第1次: <HTTPError 502: 'Bad Gateway'> # 502 Gateway Timeout
+
+This Overpass API server is currently at capacity. All query workers are busy
+and the request queue is full.
+
+## What to do
+
+Retry your request using exponential backoff: wait a short interval, then retry.
+If the request fails again, double the wait time and retry again.
+
+## F
+ioa: {'ways': 421, 'all_nodes': 2547, 'kept_nodes': 2439, 'edges': 2565, 'components': 54, 'stitched': 24}
+https://overpass-api.de/api/interpreter 第1次: <HTTPError 502: 'Bad Gateway'> # 502 Gateway Timeout
+
+This Overpass API server is currently at capacity. All query workers are busy
+and the request queue is full.
+
+## What to do
+
+Retry your request using exponential backoff: wait a short interval, then retry.
+If the request fails again, double the wait time and retry again.
+
+## F
+usf: {'ways': 492, 'all_nodes': 3293, 'kept_nodes': 3108, 'edges': 3395, 'components': 95, 'stitched': 73}
