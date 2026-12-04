@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>环球三园实时导航</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" defer></script>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-title" content="环球导航">
@@ -84,6 +86,21 @@ ul.why{margin:6px 0 10px;padding-left:20px}ul.why li{margin:2px 0}
 .route .nm{font-weight:800}
 .route button{min-height:44px;padding:4px 10px;font-size:14px}
 #chg .banner{animation:none}
+.q-meal{background:var(--obg);color:var(--o)}.q-exp{background:var(--blue2);color:var(--blueink)}
+#lmap{height:62vh;min-height:360px;width:100%;background:var(--panel2)}
+.mapwrap.fs{position:fixed;inset:0;z-index:60;border-radius:0}.mapwrap.fs #lmap{height:100vh}
+.mapwrap .fsbtn{position:absolute;right:10px;top:10px;z-index:500;min-height:44px;background:var(--panel)}
+.pn{display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;color:#fff;font:900 13px/1 -apple-system,"PingFang SC",sans-serif;border:2.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+.pn.sq{border-radius:8px}.pn.sm{width:22px;height:22px;font-size:11px}.pn.next{box-shadow:0 0 0 4px #ff5a4e,0 1px 4px rgba(0,0,0,.35)}
+.leaflet-tooltip.lbl{background:var(--panel);color:var(--ink);border:1px solid var(--line);font:800 12px/1.2 -apple-system,"PingFang SC",sans-serif;padding:3px 6px;box-shadow:none}
+.leaflet-tooltip.lbl:before{display:none}
+.layerbar{display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px}.layerbar button{flex:none;min-height:40px;border-radius:999px;font-size:14px;padding:4px 12px}
+.layerbar button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+.srch{width:100%;margin:6px 0}
+.sres{list-style:none;margin:0 0 8px;padding:0}.sres button{width:100%;text-align:left;margin:3px 0;font-weight:700}
+.fcard{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;margin:8px 0}
+.fcard h3{margin:0}.fcard .meta{font-size:13px;color:var(--muted)}
+.fcard .acts button{flex:1 1 120px;font-size:14px}
 .fixed{list-style:none;margin:0;padding:0}
 .fixed li{display:grid;grid-template-columns:4.2em minmax(0,1fr);gap:10px;padding:8px 0;border-bottom:1px dashed var(--line)}
 .fixed .t{font-weight:900;font-variant-numeric:tabular-nums;color:var(--blueink);white-space:nowrap}
@@ -95,7 +112,7 @@ ul.why{margin:6px 0 10px;padding-left:20px}ul.why li{margin:2px 0}
 .stale{opacity:.55}
 .banner{border-radius:12px;padding:10px 12px;margin:10px 0;font-size:15px;background:var(--abg);color:var(--ink);border:1px solid var(--a)}
 .banner.red{background:var(--rbg);border-color:var(--r)}.banner.green{background:var(--gbg);border-color:var(--g)}.banner.blue{background:var(--blue2);border-color:var(--blueink)}
-.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--panel);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:6px max(6px,env(safe-area-inset-left)) calc(6px + env(safe-area-inset-bottom))}
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--panel);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:6px max(6px,env(safe-area-inset-left)) calc(6px + env(safe-area-inset-bottom))}
 .tabbar button{border:0;background:transparent;min-height:56px;border-radius:12px;font-size:15px;color:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px}
 .tabbar button svg{width:22px;height:22px}
 .tabbar button[aria-selected=true]{color:var(--blueink);background:var(--blue2)}
@@ -164,6 +181,7 @@ a{color:var(--blueink)}
       <div class="bar" style="margin-top:8px"><i id="progBar" style="width:0"></i></div>
     </div>
     <h2>全部等待 <span class="small">点数字可手动更新</span></h2>
+    <div class="layerbar" id="wlCtl" role="group" aria-label="等待列表筛选"></div>
     <div class="card"><ul class="wl" id="waitList"></ul></div>
     <p class="small" id="attrib"></p>
   </section>
@@ -172,6 +190,9 @@ a{color:var(--blueink)}
     <h1 id="mapTitle">地图</h1>
     <p class="small">图钉位置来自 ThemeParks.wiki 的真实坐标（北在上）。红线：你 → 下一站；蓝色虚线：之后的路线顺序。点图钉看详情。</p>
     <div class="legend"><span><i style="background:#1f9d55"></i>≤20 分</span><span><i style="background:#d49b00"></i>21–45</span><span><i style="background:#e0661a"></i>46–75</span><span><i style="background:#d33a2c"></i>&gt;75</span><span><i style="background:#8a93a8"></i>不在今天路线</span><span><i style="background:#1747d1"></i>你的位置</span></div>
+    <div class="layerbar" id="layerBar" role="group" aria-label="地图图层"></div>
+    <input class="srch" id="mapSearch" type="search" placeholder="搜项目、餐厅或食物" aria-label="在地图上搜索">
+    <ul class="sres" id="mapSres"></ul>
     <div class="mapwrap" id="mapBox"></div>
     <ol class="route" id="mapStops" aria-label="本园路线顺序"></ol>
     <p class="small" id="mapNote"></p>
@@ -188,6 +209,13 @@ a{color:var(--blueink)}
     <div id="ckBox"></div>
   </section>
 
+  <section class="view" id="v-eat" aria-label="吃喝玩">
+    <h1>吃喝玩</h1>
+    <p class="small">每一家都标了位置、价格区间、能否 App 下单、什么时候去，并附来源。点「加入今天路线」会顺路插进去，不挤掉必玩项目。</p>
+    <div class="layerbar" id="eatFilter" role="group" aria-label="筛选"></div>
+    <input class="srch" id="eatSearch" type="search" placeholder="搜名字或食物：黄油啤酒、甜甜圈、BBQ…" aria-label="搜索吃喝玩">
+    <div id="eatBox"></div>
+  </section>
   <section class="view" id="v-guide" aria-label="攻略">
     <h1>攻略</h1>
     <div id="guideBox"></div>
@@ -198,6 +226,7 @@ a{color:var(--blueink)}
   <button type="button" role="tab" data-v="now" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>现在</button>
   <button type="button" role="tab" data-v="map" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>地图</button>
   <button type="button" role="tab" data-v="list" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3 6 1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17"/></svg>清单</button>
+  <button type="button" role="tab" data-v="eat" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10"/><path d="M17 3c-2 2-2 6 0 8v10"/></svg>吃喝玩</button>
   <button type="button" role="tab" data-v="guide" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5"/></svg>攻略</button>
 </nav>
 
@@ -252,6 +281,71 @@ var DAYS=[
  {k:'d2',short:'1/13 速通',date:'2027-01-13',zh:'1/13 周三',sub:'双园 · Unlimited 速通',parks:['ioa','usf'],express:1},
  {k:'d3',short:'1/14 Epic',date:'2027-01-14',zh:'1/14 周四',sub:'Epic · 无速通',parks:['epic'],express:0}
 ];
+// ===== 吃喝玩数据（2026-12-04 整理）=====
+// 坐标：ThemeParks.wiki 餐厅/表演实体；approx:1 表示该点不在数据源里，按相邻实体估算
+// price：$ 约 <15 美元/人，$$ 约 15–30，$$$ 30+（据 2025–2026 资料估计，出发前以 App 菜单为准）
+// mo：App 移动点餐 y=多个来源确认支持，?=该区域支持但本店未单独确认，n=不支持
+var FOOD=[
+ {k:'toadstool',p:'epic',cat:'meal',zh:'奇诺比奥咖啡厅',en:'Toadstool Cafe',ll:[28.43909,-81.447962],price:'$$',mo:'?',dur:45,best:'11:30 前或 14:00 后',must:'桃花公主蛋糕（Princess Peach\'s Cake）',why:'任天堂世界里的主题餐厅，细节被评为园区餐饮的标杆。',src:['https://www.undercovertourist.com/blog/best-food-epic-universe','https://www.frommers.com/destinations/universal-epic-universe/restaurants/']},
+ {k:'oakstar',p:'epic',cat:'meal',zh:'橡树与星星酒馆',en:'The Oak & Star Tavern',ll:[28.44028,-81.44905],price:'$$',mo:'?',dur:40,best:'晚餐（傍晚人少，露台看星空灯）',must:'烟熏烧烤拼盘配芒果面包（BBQ Platter with Mango Bread）',why:'多家评测的 Epic 头号正餐；2025 年单肉单配菜约 $21.99。',src:['https://orlandoinformer.com/blog/epic-universe-food-tour/','https://m.washingtontimes.com/news/2025/jul/12/universal-epic-universe-may-ambitious-theme-park-food-ever/','https://touringplans.com/blog/universal-epic-universe-food-drink-preview/']},
+ {k:'burningblade',savory:1,p:'epic',cat:'snack',zh:'燃烧之刃酒馆',en:'The Burning Blade Tavern',ll:[28.439803,-81.450537],price:'$$',mo:'?',dur:20,best:'天黑后（风车着火的效果最好看）',must:'燃烧切达芝士球（Burning Cheddar Bites）、猎人大蒜木桩（Hunter\'s Garlic Stake）',why:'黑暗宇宙的怪物猎人酒馆，旧风车会定时喷火；点小吃在屋外的窗口。',src:['https://allears.net/2026/03/12/the-best-food-in-epic-universe-for-2026/','https://mickeyvisit.com/epic-universe-best-foods/','https://www.disneytouristblog.com/best-food-epic-universe-top-restaurants/']},
+ {k:'sirene',p:'epic',cat:'meal',zh:'塞壬咖啡馆',en:'Café L\'air De La Sirène',ll:[28.44256,-81.44763],price:'$$',mo:'?',dur:45,best:'午餐（魔法部片区）',must:'法式主题菜',why:'魔法部片区的巴黎魔法街主题餐厅。',src:['https://blog.discoveruniversal.com/dining/the-wizarding-world-of-harry-potter-food-guide/','https://magicguides.com/where-to-eat-at-epic-universe/']},
+ {k:'meadhall',p:'epic',cat:'meal',zh:'蜂蜜酒大厅',en:'Mead Hall',ll:[28.44074,-81.44534],price:'$$',mo:'?',dur:40,best:'看完驯龙秀顺路',must:'维京主题餐',why:'博克岛的维京长屋，和驯龙秀、滑翔翼在同一片区。（仅 1 个来源）',src:['https://www.undercovertourist.com/blog/universal-epic-universe-food/']},
+ {k:'goodnight',p:'epic',cat:'exp',zh:'星空晚安夜间秀',en:'Universal Celestial Goodnight',ll:[28.44085,-81.448057],price:'含门票',mo:'n',dur:15,best:'闭园时（约 10 分钟）',must:'烟花＋喷泉＋灯光',why:'在星空公园的宇宙喷泉上演，闭园时开场；最佳位置在喷泉圆形剧场内或旁边。和魔法部之战时间冲突，排完再看能赶上就看。',src:['https://touringplans.com/blog/universal-celestial-goodnight-nighttime-spectactular-viewing-guide/','https://www.fox35orlando.com/news/celestial-goodnight-universal-epic-universe-gets-new-nighttime-show']},
+ {k:'powerup',p:'epic',cat:'exp',zh:'Power-Up 腕带（任天堂世界）',en:'Power-Up Band',ll:[28.43890,-81.44830],approx:1,price:'约 $45',mo:'n',dur:30,best:'上午玩完卡丁车后',must:'集金币、关卡挑战（Key Challenges），完成 3 个能打库巴 Jr.',why:'在马里奥卡丁车开车前把腕带碰一下方向盘，能记录得分。单人关卡要轮流玩，2 人一起会多排一次。',src:['https://orlandoinformer.com/universal/power-up-bands/','https://www.aol.com/unlock-showdown-bowser-jr-epic-132630687.html','https://www.universalorlando.com/web/en/us/things-to-do/entertainment/key-challenges-and-interactive-activities']},
+ {k:'mariomeet',p:'epic',cat:'exp',zh:'马力欧与路易吉见面',en:'Meet Mario and Luigi',ll:[28.43913,-81.44807],price:'含门票',mo:'n',dur:20,best:'看 App 场次',must:'合影',why:'任天堂世界的角色见面，场次以 App 为准。',src:['https://orlandoinformer.com/universal/power-up-bands/']},
+ {k:'ministryatrium',p:'epic',cat:'exp',zh:'魔法部大厅（只参观）',en:'Ministry of Magic atrium',ll:[28.4429,-81.44809],approx:1,price:'含门票',mo:'n',dur:15,best:'白天顺路',must:'不排项目也能进大厅看',why:'魔法部之战排队太长时，有单独入口只参观大厅。',src:['https://www.aol.com/universal-epic-universe-open-got-194100076.html']},
+ {k:'wandepic',p:'epic',cat:'exp',zh:'互动魔杖（第二代）',en:'Interactive wand',ll:[28.44270,-81.44730],approx:1,price:'约 $65–85',mo:'n',dur:20,best:'魔法部片区',must:'约十几个施法点',why:'第二代魔杖能发光、震动；旧魔杖在新园也能用。买不买看预算。',src:['https://www.frommers.com/destinations/universal-epic-universe/the-wizarding-world-of-harry-potter-ministry-of-magic/','https://www.cinemablend.com/theme-parks/8-random-tips-i-wish-id-known-before-going-epic-universe-monsters-harry-potter-super-nintendo']},
+ {k:'threebroom',p:'ioa',cat:'meal',zh:'三把扫帚',en:'Three Broomsticks',ll:[28.472888,-81.472737],price:'$$',mo:'y',dur:45,best:'11:30 前或 14:00 后',must:'盛宴拼盘（Great Feast）、炸鱼薯条；黄油啤酒',why:'霍格莫德最沉浸的餐厅，App 可下单、送餐到桌。',src:['https://blog.discoveruniversal.com/dining/the-wizarding-world-of-harry-potter-food-guide/','https://theparkprodigy.com/best-islands-of-adventure-restaurants/','https://forum.touringplans.com/t/universal-orlando-information-tips/91880/11']},
+ {k:'hogshead',p:'ioa',cat:'snack',zh:'猪头酒吧（黄油啤酒）',en:'Hog\'s Head',ll:[28.472824,-81.472859],price:'$',mo:'?',dur:10,best:'任何时候，人比推车少',must:'黄油啤酒（冷/冰沙/热三种）、猪头特酿',why:'三把扫帚隔壁的酒吧，买黄油啤酒常比街边推车排得短。',src:['https://blog.discoveruniversal.com/dining/the-wizarding-world-of-harry-potter-food-guide/','https://allears.net/?p=279694']},
+ {k:'honeydukes',p:'ioa',cat:'snack',zh:'蜂蜜公爵糖果店',en:'Honeydukes',ll:[28.47265,-81.47225],approx:1,price:'$',mo:'n',dur:10,best:'下午',must:'巧克力蛙、坩埚蛋糕、南瓜汁',why:'哈利波特里的糖果店，巧克力蛙附收藏卡，适合当伴手礼。',src:['https://blog.discoveruniversal.com/dining/beyond-butterbeer-hogsmeade/','https://www.undercovertourist.com/blog/dining-wizarding-world-of-harry-potter-universal-orlando/']},
+ {k:'mythos',p:'ioa',cat:'meal',zh:'神话餐厅',en:'Mythos Restaurant',ll:[28.472533,-81.4714996],price:'$$$',mo:'n',dur:70,best:'想坐下慢慢吃的一餐',must:'坐式正餐，湖景',why:'常被评为园区最好的坐式餐厅；花时间，速通日更划算。',src:['https://orlando-themeparks.com/?p=19500','https://theparkprodigy.com/best-islands-of-adventure-restaurants/','https://www.citypass.com/articles/orlando/best-food-universal-orlando']},
+ {k:'thunderfalls',p:'ioa',cat:'meal',zh:'雷霆瀑布露台',en:'Thunder Falls Terrace',ll:[28.469803,-81.473354],price:'$$',mo:'y',dur:35,best:'侏罗纪片区顺路',must:'烤肉快餐',why:'侏罗纪公园里口碑稳定的快餐，App 可下单。',src:['https://theparkprodigy.com/best-islands-of-adventure-restaurants/','https://wdwnt.com/?p=293724']},
+ {k:'greeneggs',savory:1,p:'ioa',cat:'snack',zh:'绿鸡蛋和火腿咖啡',en:'Green Eggs and Ham Cafe',ll:[28.472545,-81.469835],price:'$',mo:'?',dur:15,best:'苏斯区顺路',must:'绿鸡蛋火腿薯球（tots）',why:'冒险岛最出名的炸物小吃。',src:['https://orlando-themeparks.com/?p=19500','https://thepointsguy.com/travel/best-restaurants-universal-orlando']},
+ {k:'leaky',p:'usf',cat:'meal',zh:'破釜酒吧',en:'Leaky Cauldron',ll:[28.479469,-81.469505],price:'$$',mo:'y',dur:45,best:'11:30 前或 14:00 后',must:'牛肉羊肉健力士炖菜、炸鱼薯条、太妃糖布丁',why:'对角巷的主题餐厅，App 可下单、送餐到桌。',src:['https://blog.discoveruniversal.com/dining/the-wizarding-world-of-harry-potter-food-guide/','https://thepointsguy.com/travel/best-restaurants-universal-orlando','https://wdwnt.com/?p=293724']},
+ {k:'florean',p:'usf',cat:'snack',zh:'弗洛林冰淇淋店',en:'Florean Fortescue\'s Ice-Cream Parlour',ll:[28.479613,-81.469838],price:'$',mo:'?',dur:15,best:'下午',must:'黄油啤酒冰淇淋；伯爵茶薰衣草、巧克力辣椒',why:'古灵阁对面，黄油啤酒味冰淇淋只有这里有。',src:['https://blog.discoveruniversal.com/dining/the-wizarding-world-of-harry-potter-food-guide/','https://allears.net/?p=279694','https://www.mashed.com/846724/the-best-things-to-eat-in-universals-wizarding-world-of-harry-potter']},
+ {k:'hoppingpot',p:'usf',cat:'snack',zh:'跳跳锅（冰沙黄油啤酒）',en:'The Hopping Pot',ll:[28.47981,-81.469318],price:'$',mo:'?',dur:10,best:'任何时候',must:'冰沙黄油啤酒',why:'对角巷里买黄油啤酒的点之一。',src:['https://blog.discoveruniversal.com/dining/a-guide-to-our-favorite-snacks-at-universal-orlando-resort','https://allears.net/?p=279694']},
+ {k:'lardlad',p:'usf',cat:'snack',zh:'Lard Lad 大粉红甜甜圈',en:'Lard Lad Donuts',ll:[28.47869,-81.46814],price:'$',mo:'?',dur:10,best:'辛普森区顺路，适合 2 人分',must:'The Big Pink 巨型粉红甜甜圈',why:'和脸一样大的甜甜圈，拍照必备，2 人分一个刚好。',src:['https://www.undercovertourist.com/blog/best-food-universal-orlando/','https://www.tastingtable.com/travel/national/universal-studios-orlando-best-food','https://www.orlandoweekly.com/?p=165695']},
+ {k:'chezalcatraz',p:'usf',cat:'snack',zh:'阿尔卡特拉斯（鲨鱼饮料）',en:'Chez Alcatraz',ll:[28.4784443,-81.4690517],price:'$$',mo:'?',dur:10,best:'傍晚',must:'Ocean Attack 鲨鱼饮料',why:'带小鲨鱼造型的招牌饮料。',src:['https://www.allthingswithpurpose.com/?p=86060','https://www.undercovertourist.com/blog/best-food-universal-orlando/']},
+ {k:'cletus',savory:1,p:'usf',cat:'snack',zh:'克莱图斯炸鸡',en:'Cletus\' Chicken Shack',ll:[28.478883,-81.4678844],price:'$',mo:'?',dur:15,best:'辛普森区顺路',must:'炸鸡松饼三明治',why:'辛普森区的快餐小吃。（仅 1 个来源）',src:['https://www.orlandoweekly.com/?p=165695']},
+ {k:'ollivanders',p:'usf',cat:'exp',zh:'奥利凡德魔杖店',en:'Ollivanders',ll:[28.47968,-81.46960],approx:1,price:'看秀免费，魔杖另购',mo:'n',dur:20,best:'对角巷开园后不久',must:'魔杖挑选小剧场',why:'对角巷的魔杖店，有「魔杖选巫师」小剧场；1/13 速通不能用。',src:['https://blog.discoveruniversal.com/dining/the-wizarding-world-of-harry-potter-food-guide/']},
+ {k:'dragonfire',p:'usf',cat:'exp',zh:'古灵阁火龙喷火',en:'Gringotts dragon fire',ll:[28.47960,-81.47000],approx:1,price:'免费',mo:'n',dur:5,best:'排古灵阁之前',must:'屋顶火龙定时喷火',why:'约每 10–15 分钟一次，排古灵阁前在对角巷等一下。',src:['https://blog.universalorlando.com/dining/food-journey-hogsmeade-to-diagon-alley/']}
+];
+var MEALS={
+ d1:{lunch:{from:12*60+30,to:14*60+30,pref:'threebroom'},dinner:{from:17*60+30,to:19*60+30,pref:null,quick:25}},
+ d2:{lunch:{from:12*60+30,to:14*60+30,pref:'threebroom'},dinner:{from:17*60+30,to:19*60+30,pref:'leaky'}},
+ d3:{lunch:{from:11*60+45,to:13*60+45,pref:'toadstool'},dinner:{from:17*60+15,to:19*60,pref:'oakstar'}}
+};
+var MEAL_ZH={lunch:'午餐',dinner:'晚餐'};
+function foodById(k){for(var i=0;i<FOOD.length;i++)if(FOOD[i].k===k)return FOOD[i];return null}
+function evalMeal(st,w){
+  var d=st.day,win=MEALS[d]&&MEALS[d][w],key='meal_'+w;if(!win)return null;
+  if(doneOf(st,d,key)>=1)return null;
+  if(st.skip&&st.skip[key]&&st.skip[key]>st.now)return {blocked:'skip',until:st.skip[key],mk:key};
+  if(st.now<win.from)return {blocked:'mlater',at:win.from,txt:MEAL_ZH[w]+'（'+hm(win.from)+'–'+hm(win.to)+'）'};
+  if(st.now>win.to)return null;
+  var day=dayById(d),pk=(st.mealPref&&st.mealPref[d+':'+w])||null,f=pk?foodById(pk):null;
+  if(!f&&win.pref){var pf=foodById(win.pref);if(pf&&pf.p===st.park)f=pf}
+  if(!f){var best=null,bd=1e9;FOOD.forEach(function(x){if((x.cat!=='meal'&&!(win.quick&&x.cat==='snack'&&x.savory))||x.p!==st.park||x.k==='mythos')return;var dd=walkMin(st.pos,x.ll);if(dd<bd){bd=dd;best=x}});f=best}
+  if(!f)return null;
+  var walk=walkMin(st.pos,f.ll),cross=0;
+  if(f.p!==st.park&&PARKS[f.p].station&&PARKS[st.park].station){cross=walkMin(st.pos,PARKS[st.park].station)+TRAIN.typ+5+walkMin(PARKS[f.p].station,f.ll);walk=cross}
+  var score=130+(st.now-win.from)*1.5-walk;if(st.now>win.to-30)score+=100;
+  var reasons=[MEAL_ZH[w]+'时间（'+hm(win.from)+'–'+hm(win.to)+'），离你步行约 '+walk+' 分','推荐：'+f.must];
+  if(f.mo==='y')reasons.push('可以用 App 移动点餐：出发时下单，到了直接取或等送餐');else if(f.mo==='?')reasons.push('这一区多数餐厅能 App 下单，以 App 为准');
+  if(pk)reasons.unshift('你指定的'+MEAL_ZH[w]+'餐厅');
+  if(win.quick)reasons.push('今天行程紧，晚餐挑快的、边走边吃');
+  return {kind:'meal',f:f,which:w,mk:key,walk:walk,cross:cross,score:score,reasons:reasons,dur:win.quick?Math.min(win.quick,f.dur||45):(f.dur||45),wait:0};
+}
+function evalExtra(st,k){
+  var f=foodById(k);if(!f)return null;var d=st.day;
+  if(dayById(d).parks.indexOf(f.p)<0||doneOf(st,d,k)>=1)return null;
+  if(st.skip&&st.skip[k]&&st.skip[k]>st.now)return {blocked:'skip',until:st.skip[k],mk:k};
+  var walk=walkMin(st.pos,f.ll),cross=0;
+  if(f.p!==st.park&&PARKS[f.p].station&&PARKS[st.park].station){cross=walkMin(st.pos,PARKS[st.park].station)+TRAIN.typ+5+walkMin(PARKS[f.p].station,f.ll);walk=cross}
+  var score=(walk<=6?210-walk*15:75-walk*6)-(cross?60:0);
+  return {kind:'extra',f:f,mk:k,walk:walk,cross:cross,score:score,reasons:['你加进路线的'+({snack:'小吃',exp:'体验',meal:'餐厅'}[f.cat]||'')+'：'+f.must,'顺路时插入，不挤掉必玩项目'],dur:f.dur||15,wait:0};
+}
 var DEFAULT_HOURS={open:540,close:1260}; // 9:00–21:00，实时模式读 API 开放时间
 var DUSK=17*60+40; // 1 月中旬奥兰多日落约 17:50
 var PRIO_W={must:100,want:72,route:45,opt:28};
@@ -309,15 +403,16 @@ function evaluate(st,r){
   }
   if(r.k==='hagrid'){
     var nth=(d==='d1'||d==='d2')?dn:0;
-    if(d==='d1'&&nth===0&&now<14*60)return {r:r,blocked:'later',at:14*60,why:'14:00 后等待开始回落'};
+    if(d==='d1'&&nth===0&&now<17*60)return {r:r,blocked:'later',at:17*60,why:'原攻略：下午先去影城，傍晚回来刷第 1 次'};
     if(d==='d1'&&nth===1&&now<close-60)return {r:r,blocked:'later',at:close-60,why:'闭园前最后 1 小时再刷第 2 次'};
     if(d==='d2'&&nth===0&&now<14*60)return {r:r,blocked:'later',at:14*60,why:'14:00 后的回落窗口'};
     if(d==='d2'&&nth===1&&now<close-60)return {r:r,blocked:'later',at:close-60,why:'可选第 4 次，闭园前最后 1 小时'};
-    boost+=(r.p===st.park?300:40);reasons.push(now>=close-60?'闭园前最后 1 小时：显示等待偏高，实际常更短':'14:00 后的低谷窗口');
+    boost+=(r.p===st.park?(now>=close-60?300:110):40);reasons.push(now>=close-60?'闭园前最后 1 小时：显示等待偏高，实际常更短':'14:00 后的低谷窗口');
   }
   if(r.k==='stardust'&&dn===1&&now<DUSK)return {r:r,blocked:'later',at:DUSK,why:'第 2 次等天黑亮灯后坐黄轨'};
   if(r.k==='stardust'&&dn===0){boost+=(now<13*60?60:30);reasons.push('当天第一优先：先保底一次（坐绿轨）');}
   if(r.k==='stardust'&&dn===1){boost+=60;reasons.push('天黑了，亮灯版换黄轨坐第 2 次');}
+  if(r.k==='kong'&&d==='d1'&&dn===0&&now<11*60+30){boost+=60;reasons.push('原攻略：趁上午队短拿下金刚')}
   if(r.k==='velo'&&d==='d1'&&w.v>90)return {r:r,blocked:'defer',why:'普通队超过 90 分钟，留给明天速通'};
   // 队伍选择
   if(day.express&&r.ex&&!firstEver){
@@ -346,6 +441,10 @@ function evaluate(st,r){
   if(r.k==='velo'&&d==='d2'&&dn===2&&now>=DUSK){boost+=15;reasons.push('第 3 遍留给夜骑：贴着湖面灯光翻滚');}
   if(cross)reasons.push('在'+PARKS[r.p].zh+'：先坐霍格沃茨特快过去（含排队约 '+cross+' 分）');
   if(r.wet&&now<11*60){boost-=20}
+  // 必玩还没玩过的，越到后面越优先，避免长队项目被一直挤掉
+  if(r.prio==='must'&&dn===0&&tg>0){var frac=Math.max(0,(now-open)/Math.max(60,close-open));boost+=frac*130}
+  // 无速通日：同一项目的第 2 次以后留到下午，先把没玩过的必玩项目拿下
+  if(dn>=1&&!day.express&&now<16*60&&r.prio==='must'&&r.k!=='stardust')boost-=45;
   // 必玩项目早晚都得排，只罚「比平时更长」的那部分；其他项目按实际排队时间扣分
   var waitCost=(r.prio==='must'&&!isOpt)?Math.max(0,eff-r.typ*0.7):eff;
   var score=pw*remF*ratio-(waitCost+walk)+boost-(cross?50:0);
@@ -372,10 +471,12 @@ function evalShow(st,s){
   var gap=t-st.now-walk;
   var reasons=['开场 '+hm(t)+'，现在过去步行约 '+walk+' 分，提前 20 分钟入场'];
   var score=-50;
-  if(gap<=40){score=(s.prio==='must'?140:s.prio==='want'?85:45)-gap*0.6;
+  var lastCh=(s.prio==='must'||s.prio==='want')&&nx.filter(function(x){return x>=t}).length<=2;
+  if(gap<=40||(lastCh&&gap<=90)){score=(s.prio==='must'?140:s.prio==='want'?85:45)-gap*0.6;
     if(st.now>=13*60&&st.now<=17.5*60){score+=20;reasons.push('下午排队高峰，进剧场等于零成本避峰');}
     if(s.carry===d)reasons.push('昨天错过了，今天必须补');
-    if(cross)score-=60;if(st.now<12*60)score-=40;}
+    if(cross)score-=60;if(st.now<12*60)score-=40;
+    var rest=nx.filter(function(x){return x>=t});if(lastCh){score+=(s.prio==='must'?160:90);reasons.unshift('今天只剩最后 '+rest.length+' 场了，必须看')}}
   return {s:s,kind:'show',t:t,walk:walk,cross:cross,score:score,reasons:reasons.concat([s.note])};
 }
 
@@ -384,6 +485,8 @@ function recommend(st){
   if(st.now>=H.close)return {closed:true,items:[],later:[]};
   RIDES.forEach(function(r){if(dayById(st.day).parks.indexOf(r.p)<0)return;var e=evaluate(st,r);if(!e)return;if(e.blocked){later.push(e);return}out.push(e)});
   SHOWS.forEach(function(s){if(dayById(st.day).parks.indexOf(s.p)<0)return;var e=evalShow(st,s);if(!e||e.blocked)return;if(e.score>0)out.push(e);else later.push({s:s,kind:'show',at:e.t,why:'下一场 '+hm(e.t)})});
+  ['lunch','dinner'].forEach(function(w){var e=evalMeal(st,w);if(!e)return;if(e.blocked){later.push(e);return}out.push(e)});
+  ((st.extra&&st.extra[st.day])||[]).forEach(function(k){var e=evalExtra(st,k);if(!e)return;if(e.blocked){later.push(e);return}if(e.score>0||st.pin===k)out.push(e);else later.push({blocked:'xlater',f:e.f})});
   // 剩余必玩时间预算：时间不够时砍可选项
   var left=H.close-st.now,need=0;
   RIDES.forEach(function(r){if(dayById(st.day).parks.indexOf(r.p)<0)return;var rem=target(r,st.day)-doneOf(st,st.day,r.k);if(rem>0&&r.prio==='must')need+=rem*(Math.min(r.typ,60)*(dayById(st.day).express&&r.ex?0.3:0.7)+r.dur+6)});
@@ -396,7 +499,7 @@ function recommend(st){
   return {items:out.slice(0,3),all:out,later:later,tight:tight,need:Math.round(need),left:left};
 }
 function hourF(t){var h=t/60;return h<10?0.6:h<12?0.9:h<17?1.15:h<19?0.95:0.75}
-function keyOf(e){return e.kind==='show'?e.s.k:e.r.k}
+function keyOf(e){return e.kind==='show'?e.s.k:(e.kind==='meal'||e.kind==='extra')?e.mk:e.r.k}
 // 全天路线：从现在模拟到闭园，每一步复用 recommend 的打分和硬规则
 function planDay(st0){
   var H=st0.hours,cp=JSON.parse(JSON.stringify({done:st0.done,skip:st0.skip||{}}));
@@ -414,24 +517,30 @@ function planDay(st0){
     if(!pick){
       var win=null;rec.later.forEach(function(x){if(x.blocked==='later'&&x.r&&x.r.prio==='must'&&x.at>S2.now&&(win==null||x.at<win))win=x.at});
       for(var j=0;j<rec.all.length;j++){var e=rec.all[j];
-        var fin=e.kind==='show'?e.t+e.s.len:S2.now+e.walk+e.wait+e.r.dur;
+        var fin=e.kind==='show'?e.t+e.s.len:(e.kind==='meal'||e.kind==='extra')?S2.now+e.walk+e.dur:S2.now+e.walk+e.wait+e.r.dur;
         if(win!=null&&e.score<900&&fin>win+15)continue;
         pick=e;break}
     }
     if(!pick){
-      var nxt=null;rec.later.forEach(function(x){var a=x.at!=null?x.at:x.until;if(a!=null&&a>S2.now&&(nxt==null||a<nxt))nxt=a});
+      var nxt=null;rec.later.forEach(function(x){if(x.blocked==='xlater')return;var a=x.at!=null?x.at:x.until;if(a!=null&&a>S2.now&&(nxt==null||a<nxt))nxt=a});
       if(nxt==null||nxt>=H.close)break;S2.now=nxt;continue;
     }
-    if(pick.kind==='show'){
-      seq++;stops.push({seq:seq,kind:'show',k:pick.s.k,p:pick.s.p,ll:pick.s.ll,zh:pick.s.zh,eta:pick.t-20,start:pick.t,e:pick,pinned:pinned});
+    if(pick.kind==='meal'||pick.kind==='extra'){
+      var f=pick.f;if(pick.cross){stops.push({kind:'train',from:S2.park,to:f.p,eta:S2.now,ll:PARKS[S2.park].station});}
+      seq++;var et=S2.now+pick.walk;
+      stops.push({seq:seq,kind:pick.kind,k:pick.mk,mk:f.k,p:f.p,ll:f.ll,zh:(pick.kind==='meal'?MEAL_ZH[pick.which]+' · ':'')+f.zh,eta:et,dur:pick.dur,e:pick,pinned:pinned,cat:f.cat});
+      S2.now=et+pick.dur;S2.pos=f.ll;S2.park=f.p;
+    } else if(pick.kind==='show'){
+      if(pick.cross){stops.push({kind:'train',from:S2.park,to:pick.s.p,eta:S2.now,ll:PARKS[S2.park].station});}
+      seq++;stops.push({seq:seq,kind:'show',k:pick.s.k,mk:pick.s.k,p:pick.s.p,ll:pick.s.ll,zh:pick.s.zh,eta:pick.t-20,start:pick.t,e:pick,pinned:pinned});
       S2.now=pick.t+pick.s.len+2;S2.pos=pick.s.ll;S2.park=pick.s.p;
     } else {
       if(pick.cross){stops.push({kind:'train',from:S2.park,to:pick.r.p,eta:S2.now,ll:PARKS[S2.park].station});}
       seq++;var eta=S2.now+pick.walk;
-      stops.push({seq:seq,kind:'ride',k:pick.r.k,p:pick.r.p,ll:pick.r.ll,zh:pick.r.zh,eta:eta,queue:pick.queue,wait:pick.wait,e:pick,pinned:pinned,isOpt:pick.isOpt});
+      stops.push({seq:seq,kind:'ride',k:pick.r.k,mk:pick.r.k,p:pick.r.p,ll:pick.r.ll,zh:pick.r.zh,eta:eta,queue:pick.queue,wait:pick.wait,e:pick,pinned:pinned,isOpt:pick.isOpt});
       S2.now=eta+pick.wait+pick.r.dur+2;S2.pos=pick.r.ll;S2.park=pick.r.p;
     }
-    S2.done[S2.day]=S2.done[S2.day]||{};S2.done[S2.day][pick.kind==='show'?pick.s.k:pick.r.k]=(S2.done[S2.day][pick.kind==='show'?pick.s.k:pick.r.k]||0)+1;
+    var dk=keyOf(pick);S2.done[S2.day]=S2.done[S2.day]||{};S2.done[S2.day][dk]=(S2.done[S2.day][dk]||0)+1;
   }
   var miss=[];var day=dayById(S2.day);
   RIDES.forEach(function(r){if(day.parks.indexOf(r.p)<0)return;var rem=target(r,S2.day)-doneOf(S2,S2.day,r.k);if(rem>0)miss.push({k:r.k,zh:r.zh,n:rem,prio:r.prio})});
@@ -442,7 +551,7 @@ function planDay(st0){
 
 // ===== 状态与存储 =====
 var KEY='uo27-nav-v1',S;
-function blank(){return {done:{d1:{},d2:{},d3:{}},manual:{},skip:{},day:null,park:{d1:'ioa',d2:'ioa'},pos:null,hours:{},test:{on:false,date:'2027-01-14',time:'09:00',rain:false,mock:false},cache:{},cacheShows:{}}}
+function blank(){return {done:{d1:{},d2:{},d3:{}},manual:{},skip:{},day:null,park:{d1:'ioa',d2:'ioa'},pos:null,hours:{},test:{on:false,date:'2027-01-14',time:'09:00',rain:false,mock:false},cache:{},cacheShows:{},extra:{d1:[],d2:[],d3:[]},mealPref:{},layers:{route:1,rides:1,meal:1,snack:0,exp:0},wsort:0,wf:0,eatf:'all'}}
 var mem=null;
 function load(){try{var x=JSON.parse(localStorage.getItem(KEY)||'null');if(x&&x.done)return Object.assign(blank(),x)}catch(e){}return mem||blank()}
 function save(){mem=S;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
@@ -499,7 +608,7 @@ function buildState(raw){
   var liveShows={};SHOWS.forEach(function(s){var c=S.cacheShows[s.k];if(c&&n.abs-c.t<6*3600000)liveShows[s.k]=c.list});
   var mock=null;if(S.test.on&&S.test.mock){mock={};RIDES.forEach(function(r,i){var h=n.min/60,f=h<10?0.5:h<12?0.9:h<17?1.15:h<19?0.95:0.7;mock[r.k]=Math.max(5,Math.round(r.typ*f*(0.8+((i*37)%40)/100)/5)*5)})}
   var tw=S.cache['train_'+park]&&n.abs-S.cache['train_'+park].t<15*60000?S.cache['train_'+park].standby:null;
-  return {day:d,auto:cd.auto,now:n.min,absNow:n.abs,date:n.date,park:park,pos:pos,hours:hoursFor(d),done:S.done,live:live,manual:S.manual,mock:mock,skip:S.skip,rain:S.test.rain,liveShows:liveShows,trainWait:tw,pin:S.pin||null};
+  return {day:d,auto:cd.auto,now:n.min,absNow:n.abs,date:n.date,park:park,pos:pos,hours:hoursFor(d),done:S.done,live:live,manual:S.manual,mock:mock,skip:S.skip,rain:S.test.rain,liveShows:liveShows,trainWait:tw,pin:S.pin||null,extra:S.extra||{},mealPref:S.mealPref||{}};
 }
 function wcls(v,closed,stale){if(closed||v==null)return 'w-x';var c=v<=20?'w-g':v<=45?'w-a':v<=75?'w-o':'w-r';return c+(stale?' stale':'')}
 function wcol(v,closed){if(closed||v==null)return '#8a93a8';return v<=20?'#1f9d55':v<=45?'#d49b00':v<=75?'#e0661a':'#d33a2c'}
@@ -543,7 +652,7 @@ function renderNow(){
   renderRoute(st,plan);
   // 固定事项
   var fx=[];
-  rec.later.forEach(function(x){if(x.blocked==='later')fx.push({t:x.at,txt:x.r.zh+'：'+x.why});else if(x.kind==='show'&&x.at)fx.push({t:x.at,txt:x.s.zh+'：'+x.why});else if(x.blocked==='skip')fx.push({t:x.until,txt:x.r.zh+'：你点了「先跳过」，到点再推荐'});else if(x.blocked==='defer')fx.push({t:null,txt:x.r.zh+'：'+x.why});else if(x.blocked==='rain')fx.push({t:null,txt:x.r.zh+'：下雨停运，雨停后队最短'});else if(x.blocked==='closed')fx.push({t:null,txt:x.r.zh+'：目前关闭'})});
+  rec.later.forEach(function(x){if(x.blocked==='later')fx.push({t:x.at,txt:x.r.zh+'：'+x.why});else if(x.kind==='show'&&x.at)fx.push({t:x.at,txt:x.s.zh+'：'+x.why});else if(x.blocked==='mlater')fx.push({t:x.at,txt:x.txt});else if(x.blocked==='xlater')fx.push({t:null,txt:x.f.zh+'：现在不顺路，路过附近时再插入'});else if(x.blocked==='skip')fx.push({t:x.until,txt:(x.r?x.r.zh:mkName(x.mk))+'：你点了「先跳过」，到点再推荐'});else if(x.blocked==='defer')fx.push({t:null,txt:x.r.zh+'：'+x.why});else if(x.blocked==='rain')fx.push({t:null,txt:x.r.zh+'：下雨停运，雨停后队最短'});else if(x.blocked==='closed')fx.push({t:null,txt:x.r.zh+'：目前关闭'})});
   rec.all.forEach(function(e){if(e.kind==='show'&&rec.items.indexOf(e)<0)fx.push({t:e.t,txt:e.s.zh+' 开场'})});
   fx.push({t:st.hours.close,txt:'闭园（之前进队都能玩到）'});
   fx.sort(function(a,b){return (a.t==null?9999:a.t)-(b.t==null?9999:b.t)});
@@ -552,18 +661,21 @@ function renderNow(){
   var tot=0,dn=0;RIDES.concat(SHOWS).forEach(function(r){var t=r.typ!=null?target(r,st.day):((r.day&&r.day[st.day])||0);if(!t)return;tot+=t;dn+=Math.min(t,doneOf(st,st.day,r.k))});
   $('progTxt').textContent=dn+' / '+tot+' 项次（含表演，不含可选）';$('progBar').style.width=(tot?Math.round(dn/tot*100):0)+'%';
   // 等待列表
-  var rows=RIDES.filter(function(r){return day.parks.indexOf(r.p)>=0}).sort(function(a,b){return (a.p===st.park?0:1)-(b.p===st.park?0:1)});
+  $('wlCtl').innerHTML='<button type="button" data-wsort="1" aria-pressed="'+(!!S.wsort)+'">按等待排序</button><button type="button" data-wf="1" aria-pressed="'+(!!S.wf)+'">只看 ≤30 分钟</button>';
+  var rows=RIDES.filter(function(r){if(day.parks.indexOf(r.p)<0)return false;if(S.wf){var w=waitInfo(raw,r);return !w.closed&&w.v<=30}return true}).sort(function(a,b){if(S.wsort){var wa=waitInfo(raw,a),wb=waitInfo(raw,b);return (wa.closed?999:wa.v)-(wb.closed?999:wb.v)}return (a.p===st.park?0:1)-(b.p===st.park?0:1)});
   $('waitList').innerHTML=rows.map(function(r){var w=waitInfo(raw,r),t=target(r,st.day),o=optional(r,st.day),dd=doneOf(st,st.day,r.k);
     return '<li><div><b>'+esc(r.zh)+'</b>'+(t||o?' <span class="small">'+dd+'/'+t+(o?'+'+o:'')+'</span>':' <span class="small">今天不在计划</span>')+'<br><span class="src">'+PARKS[r.p].zh+' · '+esc(srcTxt(w.src,w.age))+(w.srOpen===true?' · SR 开':'')+'</span></div><button type="button" class="'+wcls(w.v,w.closed,w.src==='stale'||w.src==='typ')+'" data-wait="'+r.k+'" aria-label="更新'+esc(r.zh)+'等待">'+(w.closed?(w.rain?'雨停':'关'):esc(w.v))+'</button></li>'}).join('');
   $('attrib').innerHTML=net.src==='qt'?'Powered by <a href="https://queue-times.com/" target="_blank" rel="noopener">Queue-Times.com</a>':net.state==='live'?'等待数据：<a href="https://themeparks.wiki/" target="_blank" rel="noopener">ThemeParks.wiki</a>，约每 5 分钟刷新。':'';
 }
+function catZh(c){return {meal:'正餐',snack:'小吃饮品',exp:'体验'}[c]||''}
+function mkName(k){if(k&&k.indexOf('meal_')===0)return MEAL_ZH[k.slice(5)];var r=rideById(k)||showById(k)||foodById(k);return r?r.zh.split(' ')[0]:k}
 function stopName(x){return x.kind==='train'?'霍格沃茨特快 → '+PARKS[x.to].zh:x.zh}
 function renderRoute(st,plan){
   var firstSeen=false;
   $('routeList').innerHTML=plan.stops.length?plan.stops.map(function(x){
     if(x.kind==='train')return '<li class="train"><span class="no" aria-hidden="true">🚆</span><span class="t">'+hm(x.eta)+'</span><span>'+esc(stopName(x))+'<br><span class="small">'+esc(PARKS[x.from].stationName)+' 上车</span></span><span></span></li>';
     var nx=!firstSeen;firstSeen=true;
-    var chip=x.kind==='show'?'<span class="chip q-show">表演 '+hm(x.start)+'</span>':qchip(x.queue)+'<span class="chip">约 '+x.wait+' 分</span>';
+    var chip=x.kind==='show'?'<span class="chip q-show">表演 '+hm(x.start)+'</span>':(x.kind==='meal'||x.kind==='extra')?'<span class="chip '+(x.cat==='exp'?'q-exp':'q-meal')+'">'+(x.kind==='meal'?'用餐':catZh(x.cat))+'</span><span class="chip">约 '+x.dur+' 分</span>':qchip(x.queue)+'<span class="chip">约 '+x.wait+' 分</span>';
     return '<li class="'+(nx?'next':'')+'"><span class="no">'+x.seq+'</span><span class="t">'+hm(x.eta)+'</span><span><span class="nm">'+esc(x.zh)+'</span>'+(x.pinned?' <span class="tag t-must">手动</span>':'')+(x.isOpt?' <span class="tag t-opt">可选</span>':'')+'<br><span class="chips" style="margin:2px 0 0">'+chip+'<span class="chip">'+PARKS[x.p].zh+'</span></span></span>'+(nx?'<span class="small">下一站</span>':'<button type="button" data-first="'+x.k+'" aria-label="先去'+esc(x.zh)+'">先去</button>')+'</li>'}).join(''):'<li class="empty">今天剩下的目标都排完了</li>';
   $('missBox').innerHTML=plan.miss.length?'<p class="small" style="margin-top:10px"><b>按现在的估算今天可能排不上：</b>'+plan.miss.map(function(m){return esc(m.zh)+(m.n>1?' ×'+m.n:'')}).join('、')+'。点「跳过」或排队变短后会重新排。</p>':'';
   // 路线变化说明
@@ -573,7 +685,7 @@ function renderRoute(st,plan){
 }
 function diffMsg(a,b,why){
   var raw0=why;if(why==='done')why='刚玩完一项';
-  function nm(k){var r=rideById(k)||showById(k);return r?r.zh.split(' ')[0]:k}
+  function nm(k){return mkName(k)}
   if(!b.length)return '路线已调整：今天剩下的目标都排完了';
   for(var q=0;q<Math.min(a.length,8);q++){var ak=a[q];if(b.indexOf(ak)<0&&!(raw0==='done'&&q===0))return '路线已调整：'+nm(ak)+' 移出今天路线（'+why+'）'}
   if(a[0]!==b[0]&&a.indexOf(b[0])<0&&raw0!=='done')return '路线已调整：下一站换成 '+nm(b[0])+'（'+why+'）';
@@ -584,16 +696,19 @@ function diffMsg(a,b,why){
 }
 function heroCard(e,st){
   var pre=e.preopen?'开园前 · 到门口后第一站':'现在去';
+  if(e.kind==='meal'||e.kind==='extra'){var f=e.f,cr=e.cross?'<button type="button" data-train="'+f.p+'">坐火车到'+PARKS[f.p].zh+'了</button>':'';
+    return '<div class="card hero"><div class="lbl">'+pre+'</div><div class="name">'+esc(e.kind==='meal'?MEAL_ZH[e.which]+' · '+f.zh:f.zh)+'</div><div class="chips"><span class="chip '+(f.cat==='exp'?'q-exp':'q-meal')+'">'+(e.kind==='meal'?MEAL_ZH[e.which]:catZh(f.cat))+'</span><span class="chip">'+esc(PARKS[f.p].zh)+'</span><span class="chip">'+esc(f.price)+'</span></div><div class="big"><b>'+e.walk+'</b><span>分钟步行 · 约 '+e.dur+' 分钟</span></div><ul class="why">'+e.reasons.map(function(x){return '<li>'+esc(x)+'</li>'}).join('')+'</ul><div class="acts"><button type="button" class="primary" data-done="'+e.mk+'" data-pos="'+f.k+'">'+(f.cat==='exp'?'体验完了':'吃完了')+'</button>'+cr+'<button type="button" data-skip="'+e.mk+'">先跳过 30 分</button>'+(e.kind==='meal'?'<button type="button" data-mealpick="'+e.which+'">换一家</button>':'')+'</div></div>';}
   if(e.kind==='show')return '<div class="card hero"><div class="lbl">'+pre+'</div><div class="name">'+esc(e.s.zh)+'</div><div class="chips"><span class="chip q-show">表演</span><span class="chip">'+esc(PARKS[e.s.p].zh)+'</span></div><div class="big"><b>'+hm(e.t)+'</b><span>开场 · 步行 '+e.walk+' 分</span></div><ul class="why">'+e.reasons.map(function(x){return '<li>'+esc(x)+'</li>'}).join('')+'</ul><div class="acts"><button type="button" class="primary" data-done="'+e.s.k+'">看完了</button><button type="button" data-skip="'+e.s.k+'">先跳过</button></div></div>';
   var r=e.r,cross=e.cross?'<button type="button" data-train="'+r.p+'">坐火车到'+PARKS[r.p].zh+'了</button>':'';
   return '<div class="card hero"><div class="lbl">'+pre+'</div><div class="name">'+esc(r.zh)+'</div><div class="chips">'+qchip(e.queue)+'<span class="chip">'+esc(PARKS[r.p].zh)+'</span><span class="chip">'+(e.isOpt?'可选':'还差 '+e.remaining+' 次')+'</span></div><div class="big"><b>'+esc(e.wait)+'</b><span>分钟'+(e.queue!=='standby'?'（普通队 '+esc(e.standby)+'）':'')+' · 步行 '+e.walk+' 分</span></div><p class="src">'+esc(srcTxt(e.src,e.age))+'</p><ul class="why">'+e.reasons.map(function(x){return '<li>'+esc(x)+'</li>'}).join('')+'</ul><p class="small"><b>座位：</b>'+esc(r.seat)+'</p><div class="acts"><button type="button" class="primary" data-done="'+r.k+'">玩完了 +1</button>'+cross+'<button type="button" data-skip="'+r.k+'">先跳过 30 分</button></div></div>';
 }
 function altCard(e,i){
+  if(e.kind==='meal'||e.kind==='extra'){var f=e.f;return '<div class="card alt"><div><span class="small">备选 '+i+'</span><div class="n">'+esc(e.kind==='meal'?MEAL_ZH[e.which]+' · '+f.zh:f.zh)+'</div><div class="chips"><span class="chip q-meal">'+(e.kind==='meal'?'用餐':catZh(f.cat))+'</span><span class="chip">步行 '+e.walk+' 分</span></div><span class="small">'+esc(f.must)+'</span></div><div class="w">'+e.walk+'<span class="small"> 分</span></div><div class="acts" style="grid-column:1/-1"><button type="button" data-done="'+e.mk+'" data-pos="'+f.k+'">'+(f.cat==='exp'?'体验完了':'吃完了')+'</button></div></div>';}
   if(e.kind==='show')return '<div class="card alt"><div><span class="small">备选 '+i+'</span><div class="n">'+esc(e.s.zh)+'</div><div class="chips"><span class="chip q-show">表演 '+hm(e.t)+'</span></div><span class="small">'+esc(e.reasons[0])+'</span></div><div class="w">'+hm(e.t)+'</div><div class="acts" style="grid-column:1/-1"><button type="button" data-done="'+e.s.k+'">看完了</button></div></div>';
   return '<div class="card alt"><div><span class="small">备选 '+i+'</span><div class="n">'+esc(e.r.zh)+'</div><div class="chips">'+qchip(e.queue)+'<span class="chip">步行 '+e.walk+' 分</span></div><span class="small">'+esc(e.reasons[0]||'')+'</span></div><div class="w">'+esc(e.wait)+'<span class="small"> 分</span></div><div class="acts" style="grid-column:1/-1"><button type="button" data-done="'+e.r.k+'">玩完了 +1</button><button type="button" data-skip="'+e.r.k+'">先跳过</button></div></div>';
 }
 
-function renderMap(){
+function renderMapSvg(){
   var st=buildState(),raw=buildState(true),p=mapPark||st.park,P=PARKS[p],plan=planDay(st);
   $('mapTitle').textContent=P.zh+' · '+P.en;
   var day=dayById(st.day);$('otherParkBtn').style.display=day.parks.length>1?'':'none';
@@ -736,7 +851,90 @@ function renderGuide(){
   h+='<details><summary>数据来源与口径</summary><p class="small">实时等待、开放状态、Single Rider、表演场次、坐标：<a href="https://themeparks.wiki/" target="_blank" rel="noopener">ThemeParks.wiki</a> 公开 API（备用 <a href="https://queue-times.com/" target="_blank" rel="noopener">Queue-Times.com</a>，使用时页面会显示 Powered by Queue-Times.com）。项目坐标 2026-11-30 抓取；入口位置为大致位置。典型等待、速通名单、SR 状态、座位建议沿用原攻略（2026-11-28 版），规则类信息出发前再核对一次。页面版本 2026-11-30b。拿不到实时数据时自动用典型值＋手动输入。</p></details>';
   $('guideBox').innerHTML=h;
 }
-function renderAll(){renderStatus();renderSegs();if(VIEW==='now')renderNow();if(VIEW==='map')renderMap();if(VIEW==='list')renderList();if(VIEW==='guide')renderGuide()}
+// ===== 吃喝玩 =====
+function inExtra(d,k){return ((S.extra&&S.extra[d])||[]).indexOf(k)>=0}
+function foodCard(f,d){
+  var added=inExtra(d,f.k),today=dayById(d).parks.indexOf(f.p)>=0;
+  var acts='';
+  if(today){acts+=added?'<button type="button" data-rmx="'+f.k+'">从路线移除</button>':'<button type="button" class="primary" data-addx="'+f.k+'">加入今天路线</button>';
+    if(f.cat==='meal')acts+='<button type="button" data-setmeal="lunch:'+f.k+'">设为午餐</button><button type="button" data-setmeal="dinner:'+f.k+'">设为晚餐</button>';}
+  acts+='<button type="button" data-focus="'+f.k+'">在地图上看</button>';
+  return '<div class="fcard"><h3>'+esc(f.zh)+'</h3><div class="meta">'+esc(f.en)+' · '+esc(PARKS[f.p].zh)+' · '+catZh(f.cat)+'</div><div class="chips"><span class="chip">'+esc(f.price)+'</span><span class="chip">'+(f.mo==='y'?'App 可下单':f.mo==='?'?'App 下单以 App 为准':'不用下单')+'</span><span class="chip">'+esc(f.best)+'</span>'+(f.approx?'<span class="chip">位置为估算</span>':'')+'</div><p><b>必点/必做：</b>'+esc(f.must)+'</p><p class="small">'+esc(f.why)+'</p><p class="small">来源：'+f.src.map(function(u,i){return '<a href="'+esc(u)+'" target="_blank" rel="noopener">'+(i+1)+'</a>'}).join(' · ')+'</p><div class="acts">'+acts+'</div></div>';
+}
+function renderEat(){
+  var st=buildState(),d=st.day,f0=S.eatf||'all',q=($('eatSearch').value||'').trim().toLowerCase();
+  var opts=[['today','今天的园区'],['all','全部'],['meal','正餐'],['snack','小吃饮品'],['exp','体验']];
+  $('eatFilter').innerHTML=opts.map(function(o){return '<button type="button" data-eatf="'+o[0]+'" aria-pressed="'+(f0===o[0])+'">'+o[1]+'</button>'}).join('');
+  var list=FOOD.filter(function(f){if(f0==='today'&&dayById(d).parks.indexOf(f.p)<0)return false;if((f0==='meal'||f0==='snack'||f0==='exp')&&f.cat!==f0)return false;if(q&&(f.zh+f.en+f.must+f.why).toLowerCase().indexOf(q)<0)return false;return true});
+  var h='';['epic','ioa','usf'].forEach(function(p){var L=list.filter(function(f){return f.p===p});if(!L.length)return;h+='<h2>'+PARKS[p].zh+' · '+PARKS[p].en+'</h2>'+L.map(function(f){return foodCard(f,d)}).join('')});
+  $('eatBox').innerHTML=h||'<p class="empty">没有符合的结果</p>';
+}
+function foodSheet(k){var f=foodById(k),st=buildState();openSheet(foodCard(f,st.day).replace('class="fcard"','class="fcard" style="border:0;padding:0"')+'<div class="acts" style="margin-top:8px"><button type="button" data-close="1">关闭</button></div>')}
+function mealPickSheet(w){var st=buildState(),L=FOOD.filter(function(f){return f.cat==='meal'&&dayById(st.day).parks.indexOf(f.p)>=0});
+  openSheet('<h2 style="margin-top:0">换一家'+MEAL_ZH[w]+'</h2>'+L.map(function(f){return '<button type="button" data-setmeal="'+w+':'+f.k+'" style="width:100%;text-align:left;margin:4px 0">'+esc(f.zh)+' <span class="small">'+PARKS[f.p].zh+' · '+esc(f.price)+' · '+esc(f.must)+'</span></button>'}).join('')+'<button type="button" data-setmeal="'+w+':" style="width:100%;margin-top:6px">恢复自动选择（就近）</button><div class="acts" style="margin-top:10px"><button type="button" data-close="1">关闭</button></div>')}
+
+// ===== 地图（在线：OSM 真实底图；离线：SVG）=====
+var LM=null,LG=null,LPARK=null,LFS=false;
+function renderMap(){
+  renderLayerBar();
+  var online=typeof window.L!=='undefined'&&navigator.onLine!==false&&!S.svgMap;
+  if(online){try{renderMapLeaflet();return}catch(e){console.error(e)}}
+  if(LM){LM.remove();LM=null;LG=null;LPARK=null}
+  renderMapSvg();
+}
+function renderLayerBar(){var Ls=S.layers||{};$('layerBar').innerHTML=[['route','今天路线'],['rides','全部项目'],['meal','正餐'],['snack','小吃'],['exp','体验']].map(function(o){return '<button type="button" data-layer="'+o[0]+'" aria-pressed="'+(!!Ls[o[0]])+'">'+o[1]+'</button>'}).join('')}
+function pinIcon(txt,bg,cls){return L.divIcon({className:'',html:'<div class="pn '+(cls||'')+'" style="background:'+bg+'">'+esc(txt)+'</div>',iconSize:[30,30],iconAnchor:[15,15]})}
+function renderMapLeaflet(){
+  var st=buildState(),raw=buildState(true),p=mapPark||st.park,P=PARKS[p],plan=planDay(st),Ls=S.layers||{};
+  $('mapTitle').textContent=P.zh+' · '+P.en;
+  var day=dayById(st.day);$('otherParkBtn').style.display=day.parks.length>1?'':'none';
+  var box=$('mapBox');
+  if(!LM){box.innerHTML='<div id="lmap" role="application" aria-label="园区地图"></div><button type="button" class="fsbtn" id="fsBtn">'+(LFS?'退出全屏':'全屏')+'</button>';
+    LM=L.map('lmap',{zoomControl:true,attributionControl:true,maxZoom:19});
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(LM);
+    LG=L.layerGroup().addTo(LM);}
+  LG.clearLayers();
+  if(LPARK!==p){var pts=RIDES.filter(function(r){return r.p===p}).map(function(r){return r.ll}).concat([P.gate]);LM.fitBounds(L.latLngBounds(pts),{padding:[24,24]});LPARK=p}
+  // 路线
+  var seqs={},nextK=null,parkStops=[];
+  plan.stops.forEach(function(x){if(x.kind==='train'){if(x.from===p)parkStops.push({train:true,ll:x.ll,eta:x.eta,to:x.to});if(x.to===p)parkStops.push({train:true,arrive:true,ll:PARKS[p].station,eta:x.eta+15,from:x.from});return}
+    if(!nextK)nextK=x.mk;(seqs[x.mk]=seqs[x.mk]||[]).push(x);if(x.p===p)parkStops.push(x)});
+  var me=(S.pos&&S.pos.park===p)?S.pos.ll:(p===st.park?st.pos:null);
+  if(Ls.route){
+    var line=parkStops.map(function(x){return x.ll});
+    if(me&&line.length)L.polyline([me,line[0]],{color:'#ff5a4e',weight:5}).addTo(LG);
+    if(line.length>1)L.polyline(line,{color:'#1747d1',weight:3,dashArray:'7 7',opacity:.8}).addTo(LG);
+  }
+  function addPin(ll,txt,bg,cls,label,k,kind){var m=L.marker(ll,{icon:pinIcon(txt,bg,cls),keyboard:true,title:label||''}).addTo(LG);if(label)m.bindTooltip(label,{permanent:true,direction:'right',offset:[14,0],className:'lbl'});if(k)m.on('click',function(){if(kind==='food')foodSheet(k);else waitSheet(k)});return m}
+  var shown={};
+  if(Ls.route){Object.keys(seqs).forEach(function(k){var sq=seqs[k].filter(function(x){return x.p===p});if(!sq.length)return;var x=sq[0],r=rideById(k),f=foodById(k);
+    var bg=r?wcol(waitInfo(raw,r).v,waitInfo(raw,r).closed):x.kind==='show'?'#c8281d':'#e0661a';
+    var lab=(x.kind==='meal'?MEAL_ZH[x.e.which]+' · ':'')+(x.zh.replace(/^(午餐|晚餐) · /,'').split(' ')[0])+' '+sq.map(function(q){return hm(q.kind==='show'?q.start:q.eta)}).join('/');
+    addPin(x.ll,sq.map(function(q){return q.seq}).join('·'),bg,(k===nextK?'next':'')+(f?' sq':''),lab,k,f?'food':'ride');shown[k]=1});
+    parkStops.forEach(function(x){if(x.train)addPin(x.ll,'车','#1747d1','sq',x.arrive?'坐火车到站 '+hm(x.eta):'火车 → '+PARKS[x.to].zh+' '+hm(x.eta))})}
+  if(Ls.rides){RIDES.concat(SHOWS).forEach(function(r){if(r.p!==p||shown[r.k])return;var w=r.typ!=null?waitInfo(raw,r):null;var tg=r.typ!=null?target(r,st.day)+optional(r,st.day):((r.day&&r.day[st.day])||0),dn=doneOf(st,st.day,r.k);
+    var done=tg>0&&dn>=tg;addPin(r.ll,done?'✓':(w?(w.closed?'关':w.v):'秀'),done?'#8a93a8':(w?wcol(w.v,w.closed):'#c8281d'),'sm',done?null:null,r.k,'ride')})}
+  FOOD.forEach(function(f){if(f.p!==p||shown[f.k]||!Ls[f.cat])return;addPin(f.ll,{meal:'餐',snack:'吃',exp:'玩'}[f.cat],{meal:'#b34700',snack:'#d49b00',exp:'#6a3fb5'}[f.cat],'sq sm',f.zh.split('（')[0],f.k,'food')});
+  if(P.station&&!(Ls.route&&parkStops.some(function(x){return x.train})))addPin(P.station,'车','#1747d1','sq sm',null,null);
+  if(me)L.circleMarker(me,{radius:8,color:'#fff',weight:3,fillColor:'#1747d1',fillOpacity:1}).addTo(LG);
+  var other=plan.stops.filter(function(x){return x.kind!=='train'&&x.p!==p});
+  var note='图钉数字＝今天第几站，标签是预计时间；红圈是下一站，圆点颜色是当前等待；方块是吃喝玩（橙＝正餐、黄＝小吃、紫＝体验）。双指缩放可看清楚路。';
+  if(other.length)note='第 '+other.map(function(x){return x.seq}).join('、')+' 站在'+PARKS[other[0].p].zh+'，点「看另一个园」切换。'+note;
+  $('mapNote').textContent=note;
+  $('mapStops').innerHTML=parkStops.map(function(x){if(x.train)return '<li class="train"><span class="no" aria-hidden="true">🚆</span><span class="t">'+hm(x.eta)+'</span><span>'+(x.arrive?'坐火车从'+PARKS[x.from].zh+'到站':'霍格沃茨特快 → '+PARKS[x.to].zh)+'</span><span></span></li>';return '<li class="'+(x.mk===nextK&&x===seqs[x.mk][0]?'next':'')+'"><span class="no">'+x.seq+'</span><span class="t">'+hm(x.kind==='show'?x.start:x.eta)+'</span><span class="nm">'+esc(x.zh.split(' ')[0]==='午餐'||x.zh.split(' ')[0]==='晚餐'?x.zh:x.zh.split(' ')[0])+'</span><span class="small">'+(x.kind==='show'?'表演':x.kind==='ride'?'约 '+x.wait+' 分':'约 '+x.dur+' 分')+'</span></li>'}).join('');
+  var gps=S.pos&&S.pos.src==='gps';$('gpsNote').textContent=gps?'蓝点来自你的定位（'+Math.round((Date.now()-S.pos.t)/60000)+' 分钟前）。':'蓝点是你最后玩完的项目位置（没有就是入口）。点「用我的定位」可换成实时位置。';
+  setTimeout(function(){if(LM)LM.invalidateSize()},60);
+}
+function mapSearch(){var q=($('mapSearch').value||'').trim().toLowerCase();if(!q){$('mapSres').innerHTML='';return}
+  var all=RIDES.map(function(r){return {k:r.k,zh:r.zh,en:r.en,p:r.p,t:'ride',x:''}}).concat(SHOWS.map(function(s){return {k:s.k,zh:s.zh,en:'',p:s.p,t:'ride',x:''}})).concat(FOOD.map(function(f){return {k:f.k,zh:f.zh,en:f.en,p:f.p,t:'food',x:f.must}}));
+  var res=all.filter(function(a){return (a.zh+a.en+a.x).toLowerCase().indexOf(q)>=0}).slice(0,6);
+  $('mapSres').innerHTML=res.length?res.map(function(a){return '<li><button type="button" data-focus="'+a.k+'">'+esc(a.zh)+' <span class="small">'+PARKS[a.p].zh+'</span></button></li>'}).join(''):'<li class="small">没找到</li>'}
+function focusItem(k){var r=rideById(k)||showById(k)||foodById(k);if(!r)return;var st=buildState();
+  if(dayById(st.day).parks.indexOf(r.p)<0){openSheet('<p>'+esc(r.zh)+' 在'+PARKS[r.p].zh+'，不在今天的园区。切换到对应园日后再看地图。</p><div class="acts"><button type="button" data-close="1">好</button></div>');return}
+  mapPark=r.p;var f=foodById(k);if(f&&!(S.layers||{})[f.cat]){S.layers[f.cat]=1;save()}
+  goView('map');if(LM){LPARK=r.p;LM.setView(r.ll,18)}$('mapSres').innerHTML='';$('mapSearch').value='';}
+function goView(v){VIEW=v;document.querySelectorAll('.tabbar button').forEach(function(x){x.setAttribute('aria-selected',String(x.getAttribute('data-v')===v))});document.querySelectorAll('.view').forEach(function(x){x.classList.toggle('on',x.id==='v-'+v)});renderAll();window.scrollTo(0,0)}
+function renderAll(){renderStatus();renderSegs();if(VIEW==='now')renderNow();if(VIEW==='map')renderMap();if(VIEW==='list')renderList();if(VIEW==='eat')renderEat();if(VIEW==='guide')renderGuide()}
 
 // ===== 弹层 =====
 function openSheet(html){$('sheetBox').innerHTML=html;$('sheet').classList.add('on');var f=$('sheetBox').querySelector('button');if(f)f.focus()}
@@ -753,15 +951,26 @@ function settingsSheet(){
 }
 
 // ===== 事件 =====
-function bump(d,k,n){S.done[d]=S.done[d]||{};S.done[d][k]=Math.max(0,(S.done[d][k]||0)+n);var r=rideById(k)||showById(k);if(n>0&&r){S.pos={park:r.p,ll:r.ll,t:Date.now(),src:'done'};if(d!=='d3'&&(d==='d1'||d==='d2'))S.park[d]=r.p}if(S.skip[k])delete S.skip[k];if(n>0&&S.pin===k)S.pin=null;CHG=n>0?'done':'你撤销了一次记录';save();renderAll()}
+function bump(d,k,n){S.done[d]=S.done[d]||{};S.done[d][k]=Math.max(0,(S.done[d][k]||0)+n);var r=rideById(k)||showById(k)||foodById(k);if(n>0&&r){S.pos={park:r.p,ll:r.ll,t:Date.now(),src:'done'};if(d!=='d3'&&(d==='d1'||d==='d2'))S.park[d]=r.p}if(S.skip[k])delete S.skip[k];if(n>0&&S.pin===k)S.pin=null;CHG=n>0?'done':'你撤销了一次记录';save();renderAll()}
 document.addEventListener('click',function(ev){
   var b=ev.target.closest('button,[data-pin]');if(!b)return;var st=buildState(),A=function(n){return b.getAttribute(n)};
-  if(A('data-v')){VIEW=A('data-v');document.querySelectorAll('.tabbar button').forEach(function(x){x.setAttribute('aria-selected',String(x===b))});document.querySelectorAll('.view').forEach(function(v){v.classList.toggle('on',v.id==='v-'+VIEW)});if(VIEW==='map')mapPark=null;renderAll();window.scrollTo(0,0);return}
+  if(A('data-v')){if(A('data-v')==='map')mapPark=null;goView(A('data-v'));return}
   if(A('data-day')){var dk=A('data-day');S.day=dk;mapPark=null;if(S.test.on){S.test.date=dayById(dk).date}else if(curDay().auto){S.dayPick={d:dk,date:parkNow().date}}save();renderAll();return}
   if(A('data-park')){S.park[st.day]=A('data-park');S.pos=null;save();renderAll();return}
-  if(A('data-done')){bump(st.day,A('data-done'),1);closeSheet();return}
-  if(A('data-skip')){var sk=A('data-skip');S.skip[sk]=st.now+30;if(S.pin===sk)S.pin=null;CHG='你跳过了 '+((rideById(sk)||showById(sk)).zh.split(' ')[0]);save();renderAll();return}
-  if(A('data-first')){var fk=A('data-first');S.pin=fk;CHG='你指定先去 '+((rideById(fk)||showById(fk)).zh.split(' ')[0]);save();renderAll();window.scrollTo({top:0,behavior:'smooth'});return}
+  if(A('data-done')){var pk=A('data-pos');if(pk){var ff=foodById(pk);if(ff){S.pos={park:ff.p,ll:ff.ll,t:Date.now(),src:'done'};if(st.day!=='d3')S.park[st.day]=ff.p}}bump(st.day,A('data-done'),1);closeSheet();return}
+  if(A('data-food')){foodSheet(A('data-food'));return}
+  if(A('data-addx')){var ax=A('data-addx');S.extra=S.extra||{};S.extra[st.day]=S.extra[st.day]||[];if(S.extra[st.day].indexOf(ax)<0)S.extra[st.day].push(ax);CHG='你加入了 '+mkName(ax);save();closeSheet();renderAll();return}
+  if(A('data-rmx')){var rx=A('data-rmx');S.extra[st.day]=(S.extra[st.day]||[]).filter(function(x){return x!==rx});CHG='你移除了 '+mkName(rx);save();closeSheet();renderAll();return}
+  if(A('data-setmeal')){var sm=A('data-setmeal').split(':');S.mealPref=S.mealPref||{};if(sm[1])S.mealPref[st.day+':'+sm[0]]=sm[1];else delete S.mealPref[st.day+':'+sm[0]];CHG=MEAL_ZH[sm[0]]+(sm[1]?'改成 '+mkName(sm[1]):'恢复就近选择');save();closeSheet();renderAll();return}
+  if(A('data-mealpick')){mealPickSheet(A('data-mealpick'));return}
+  if(A('data-layer')){S.layers=S.layers||{};var ly=A('data-layer');S.layers[ly]=S.layers[ly]?0:1;save();renderMap();return}
+  if(A('data-eatf')){S.eatf=A('data-eatf');save();renderEat();return}
+  if(A('data-focus')){closeSheet();focusItem(A('data-focus'));return}
+  if(A('data-wsort')){S.wsort=S.wsort?0:1;save();renderNow();return}
+  if(A('data-wf')){S.wf=S.wf?0:1;save();renderNow();return}
+  if(b.id==='fsBtn'){LFS=!LFS;$('mapBox').classList.toggle('fs',LFS);b.textContent=LFS?'退出全屏':'全屏';setTimeout(function(){if(LM)LM.invalidateSize()},60);return}
+  if(A('data-skip')){var sk=A('data-skip');S.skip[sk]=st.now+30;if(S.pin===sk)S.pin=null;CHG='你跳过了 '+mkName(sk);save();renderAll();return}
+  if(A('data-first')){var fk=A('data-first');S.pin=fk;CHG='你指定先去 '+mkName(fk);save();renderAll();window.scrollTo({top:0,behavior:'smooth'});return}
   if(A('data-train')){var p=A('data-train');S.park[st.day]=p;S.pos={park:p,ll:PARKS[p].station,t:Date.now(),src:'train'};S.done[st.day]['train']=(S.done[st.day]['train']||0)+1;save();renderAll();return}
   if(A('data-inc')){var a=A('data-inc').split(':');bump(a[0],a[1],1);return}
   if(A('data-dec')){var a2=A('data-dec').split(':');bump(a2[0],a2[1],-1);return}
@@ -788,6 +997,9 @@ document.addEventListener('click',function(ev){
 });
 document.addEventListener('keydown',function(e){if(e.key==='Escape')closeSheet();var p=e.target.closest&&e.target.closest('[data-pin]');if(p&&(e.key==='Enter'||e.key===' ')){e.preventDefault();waitSheet(p.getAttribute('data-pin'))}});
 $('sheet').addEventListener('click',function(e){if(e.target.id==='sheet')closeSheet()});
+$('eatSearch').addEventListener('input',function(){renderEat()});
+$('mapSearch').addEventListener('input',mapSearch);
+window.addEventListener('load',function(){if(VIEW==='map')renderMap()});
 renderAll();refresh();
 var rsz;window.addEventListener('resize',function(){clearTimeout(rsz);rsz=setTimeout(function(){if(VIEW==='map')renderMap()},200)});
 setInterval(function(){if(!S.test.on)refresh()},5*60000);
