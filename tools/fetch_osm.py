@@ -12,7 +12,7 @@ PARKS = {
     "ioa":  (28.4670, -81.4760, 28.4750, -81.4660),
     "usf":  (28.4730, -81.4725, 28.4820, -81.4645),
 }
-HW = "footway|path|pedestrian|steps|living_street|service|corridor|cycleway|track|unclassified|residential"
+HW = "footway|path|pedestrian|steps|living_street|corridor|cycleway"  # 只要游客步道，不要后台服务道路
 ENDPOINTS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter",
              "https://maps.mail.ru/osm/tools/overpass/api/interpreter", "https://overpass.kumi.systems/api/interpreter"]
 LOG = []
