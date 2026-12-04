@@ -13,7 +13,9 @@ PARKS = {
     "usf":  (28.4730, -81.4725, 28.4820, -81.4645),
 }
 HW = "footway|path|pedestrian|steps|living_street|service|corridor|cycleway|track|unclassified|residential"
-ENDPOINTS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"]
+ENDPOINTS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter",
+             "https://maps.mail.ru/osm/tools/overpass/api/interpreter", "https://overpass.kumi.systems/api/interpreter"]
+LOG = []
 
 def fetch(bbox):
     s, w, n, e = bbox
@@ -27,9 +29,16 @@ def fetch(bbox):
                 with urllib.request.urlopen(req, timeout=120) as r:
                     return json.load(r)
             except Exception as ex:  # 网络抖动时换节点重试
+                detail = ""
+                if hasattr(ex, "read"):
+                    try:
+                        detail = ex.read()[:300].decode("utf-8", "replace")
+                    except Exception:
+                        pass
+                LOG.append(f"{url} 第{attempt+1}次: {ex!r} {detail}")
                 last = ex
                 time.sleep(5 * (attempt + 1))
-    raise SystemExit(f"Overpass 失败: {last}")
+    return None
 
 def dist(a, b):
     R = 6371000.0
@@ -83,13 +92,19 @@ def main():
     today = datetime.date.today().isoformat()
     for park, bbox in PARKS.items():
         osm = fetch(bbox)
+        if osm is None:
+            LOG.append(f"{park}: 所有节点都失败")
+            continue
         n, e, stats = build(osm)
+        LOG.append(f"{park}: {stats}")
         data = {"src": "© OpenStreetMap contributors, ODbL", "date": today, "bbox": bbox,
                 "nodes": n, "edges": e, "stats": stats}
         with open(f"data/paths-{park}.json", "w") as f:
             json.dump(data, f, separators=(",", ":"))
         print(park, stats)
         time.sleep(3)
+    with open("data/fetch-log.txt", "w") as f:
+        f.write(today + "\n" + "\n".join(LOG) + "\n")
 
 if __name__ == "__main__":
     main()
