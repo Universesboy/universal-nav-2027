@@ -1,0 +1,37 @@
+2026-12-04
+epic: {'ways': 330, 'all_nodes': 1867, 'kept_nodes': 577, 'edges': 608}
+https://overpass-api.de/api/interpreter 第1次: <HTTPError 502: 'Bad Gateway'> # 502 Gateway Timeout
+
+This Overpass API server is currently at capacity. All query workers are busy
+and the request queue is full.
+
+## What to do
+
+Retry your request using exponential backoff: wait a short interval, then retry.
+If the request fails again, double the wait time and retry again.
+
+## F
+ioa: {'ways': 499, 'all_nodes': 2825, 'kept_nodes': 1905, 'edges': 2019}
+https://overpass-api.de/api/interpreter 第1次: <HTTPError 502: 'Bad Gateway'> # 502 Gateway Timeout
+
+This Overpass API server is currently at capacity. All query workers are busy
+and the request queue is full.
+
+## What to do
+
+Retry your request using exponential backoff: wait a short interval, then retry.
+If the request fails again, double the wait time and retry again.
+
+## F
+https://overpass-api.de/api/interpreter 第2次: <HTTPError 502: 'Bad Gateway'> # 502 Gateway Timeout
+
+This Overpass API server is currently at capacity. All query workers are busy
+and the request queue is full.
+
+## What to do
+
+Retry your request using exponential backoff: wait a short interval, then retry.
+If the request fails again, double the wait time and retry again.
+
+## F
+usf: {'ways': 560, 'all_nodes': 3655, 'kept_nodes': 1827, 'edges': 1996}
