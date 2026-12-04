@@ -1,0 +1,95 @@
+"""从 OpenStreetMap（Overpass API）导出三个园区的步行路网，存成紧凑的图结构。
+
+输出 data/paths-<park>.json：
+  {"src": 署名, "date": 抓取日期, "nodes": [[lat,lng],...], "edges": [[i,j,米],...], "stats": {...}}
+只保留最大连通分量，保证任意两点之间都走得通。
+数据 © OpenStreetMap contributors，ODbL 许可。
+"""
+import json, math, sys, time, urllib.parse, urllib.request, datetime, collections
+
+PARKS = {
+    "epic": (28.4350, -81.4540, 28.4460, -81.4410),
+    "ioa":  (28.4670, -81.4760, 28.4750, -81.4660),
+    "usf":  (28.4730, -81.4725, 28.4820, -81.4645),
+}
+HW = "footway|path|pedestrian|steps|living_street|service|corridor|cycleway|track|unclassified|residential"
+ENDPOINTS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"]
+
+def fetch(bbox):
+    s, w, n, e = bbox
+    q = f'[out:json][timeout:90];way["highway"~"^({HW})$"]["access"!~"^(private|no)$"]({s},{w},{n},{e});out geom;'
+    body = urllib.parse.urlencode({"data": q}).encode()
+    last = None
+    for url in ENDPOINTS:
+        for attempt in range(3):
+            try:
+                req = urllib.request.Request(url, data=body, headers={"User-Agent": "universal-nav-2027 (personal trip planner)"})
+                with urllib.request.urlopen(req, timeout=120) as r:
+                    return json.load(r)
+            except Exception as ex:  # 网络抖动时换节点重试
+                last = ex
+                time.sleep(5 * (attempt + 1))
+    raise SystemExit(f"Overpass 失败: {last}")
+
+def dist(a, b):
+    R = 6371000.0
+    t = math.pi / 180
+    dl = (b[0] - a[0]) * t
+    dg = (b[1] - a[1]) * t
+    x = math.sin(dl / 2) ** 2 + math.cos(a[0] * t) * math.cos(b[0] * t) * math.sin(dg / 2) ** 2
+    return 2 * R * math.asin(math.sqrt(x))
+
+def build(osm):
+    idx, nodes, edges = {}, [], {}
+    def nid(p):
+        key = (round(p["lat"], 6), round(p["lon"], 6))
+        if key not in idx:
+            idx[key] = len(nodes)
+            nodes.append(list(key))
+        return idx[key]
+    for el in osm.get("elements", []):
+        g = el.get("geometry") or []
+        for a, b in zip(g, g[1:]):
+            i, j = nid(a), nid(b)
+            if i == j:
+                continue
+            k = (min(i, j), max(i, j))
+            edges[k] = round(dist(nodes[i], nodes[j]), 1)
+    # 最大连通分量
+    adj = collections.defaultdict(list)
+    for (i, j) in edges:
+        adj[i].append(j); adj[j].append(i)
+    seen, best = set(), []
+    for s in range(len(nodes)):
+        if s in seen or s not in adj:
+            continue
+        comp, stack = [], [s]
+        seen.add(s)
+        while stack:
+            u = stack.pop(); comp.append(u)
+            for v in adj[u]:
+                if v not in seen:
+                    seen.add(v); stack.append(v)
+        if len(comp) > len(best):
+            best = comp
+    keep = sorted(best)
+    remap = {o: n for n, o in enumerate(keep)}
+    out_nodes = [nodes[o] for o in keep]
+    out_edges = [[remap[i], remap[j], d] for (i, j), d in edges.items() if i in remap and j in remap]
+    return out_nodes, out_edges, {"ways": sum(1 for e in osm.get("elements", []) if e.get("type") == "way"),
+                                  "all_nodes": len(nodes), "kept_nodes": len(out_nodes), "edges": len(out_edges)}
+
+def main():
+    today = datetime.date.today().isoformat()
+    for park, bbox in PARKS.items():
+        osm = fetch(bbox)
+        n, e, stats = build(osm)
+        data = {"src": "© OpenStreetMap contributors, ODbL", "date": today, "bbox": bbox,
+                "nodes": n, "edges": e, "stats": stats}
+        with open(f"data/paths-{park}.json", "w") as f:
+            json.dump(data, f, separators=(",", ":"))
+        print(park, stats)
+        time.sleep(3)
+
+if __name__ == "__main__":
+    main()
