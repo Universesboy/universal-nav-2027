@@ -21,8 +21,8 @@ function netFirst(req){
       var settled=false,t=setTimeout(function(){if(old&&!settled){settled=true;done(old.clone())}},3000);
       fetch(req).then(function(res){clearTimeout(t);put(req,res);
         if(!settled){settled=true;done(res)}
-        // 已经先用缓存页面回应了：只有内容确实变了（ETag 不同）才提示刷新
-        else if(nav&&res.ok){var a=old&&old.headers.get('etag'),b=res.headers.get('etag');if(a&&b&&a!==b)tell()}
+        // 已经先用缓存页面回应了：只有内容确实变了（ETag、修改时间或长度不同）才提示刷新
+        else if(nav&&res.ok){var sig=function(r){return r?(r.headers.get('etag')||r.headers.get('last-modified')||r.headers.get('content-length')):null},a=sig(old),b=sig(res);if(a&&b&&a!==b)tell()}
       }).catch(function(){clearTimeout(t);if(settled)return;settled=true;
         if(old)done(old.clone());
         // 只有打开页面时才用 index.html 兜底；数据文件拿不到就如实失败，页面会用自己存的那份
