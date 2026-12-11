@@ -629,7 +629,7 @@ function optimizeMine(st0,list){
 /*ENGINE-END*/
 
 // ===== 状态与存储 =====
-var KEY='uo27-nav-v1',VER='2026-12-10a',S;
+var KEY='uo27-nav-v1',VER='2026-12-10b',S;
 function blank(){return {done:{d1:{},d2:{},d3:{}},manual:{},skip:{},day:null,park:{d1:'ioa',d2:'ioa'},pos:null,hours:{},test:{on:false,date:'2027-01-14',time:'09:00',rain:false,mock:false},cache:{},cacheShows:{},extra:{d1:[],d2:[],d3:[]},mealPref:{},layers:{route:1,rides:1,meal:1,snack:0,exp:0},wsort:0,wf:0,eatf:'all',hist:{},theme:'auto'}}
 var mem=null;
 function load(){try{var x=JSON.parse(localStorage.getItem(KEY)||'null');if(x&&x.done)return Object.assign(blank(),x)}catch(e){}return mem||blank()}
@@ -739,7 +739,7 @@ function renderNow(){
   if(st.preview){var d0=daysToTrip();mb+='<div class="banner blue">'+(d0>0?'距出发还有 <b>'+d0+'</b> 天。':'行程已结束。')+'下面是 <b>'+esc(day.zh)+'</b> 从开园算起的全天预览，按 1 月典型等待估算。到了奥兰多会按当地日期自动切换；想演练某个时刻：设置 → 测试模式。</div>'}
   if(S.test.on)mb+='<div class="banner">测试模式：时钟 '+esc(S.test.date)+' '+esc(S.test.time)+(S.test.rain?' · 下雨':'')+(S.test.mock?' · 等待为<b>模拟数据</b>':'')+'。到园区前记得关掉。</div>';
   if(navigator.onLine===false&&!S.test.on)mb+='<div class="banner"><b>手机现在没有网络。</b>页面、路线和步道都还能用；等待时间用最后一次拿到的数字（旁边标了几分钟前）、1 月典型值和你手动输入的数字。联网后自动刷新。</div>';
-  else if(net.state==='blocked'&&!S.test.on)mb+='<div class="banner">暂时拿不到实时数据（网络或数据源问题），先用 <b>1 月典型等待</b>和<b>你手动输入的数字</b>计算：看官方 App 后，点下方「全部等待」里的数字更新即可。网络恢复后每 5 分钟自动重试。</div>';
+  else if(net.state==='blocked'&&!S.test.on&&!st.preview)mb+='<div class="banner">暂时拿不到实时数据（网络或数据源问题），先用 <b>1 月典型等待</b>和<b>你手动输入的数字</b>计算：看官方 App 后，点下方「全部等待」里的数字更新即可。网络恢复后每 5 分钟自动重试。</div>';
   if(rec.tight)mb+='<div class="banner red">时间偏紧：剩下的必玩项目估计要 '+rec.need+' 分钟，离闭园只有 '+rec.left+' 分钟。可选项目已自动降级。</div>';
   $('modeBanner').innerHTML=mb;
   var hb='';
@@ -1070,7 +1070,7 @@ function renderMap(){
 }
 function renderLayerBar(){var Ls=S.layers||{};$('layerBar').innerHTML=[['rides','全部项目'],['food','吃喝玩']].map(function(o){return '<button type="button" data-layer="'+o[0]+'" aria-pressed="'+(!!Ls[o[0]])+'">'+o[1]+'</button>'}).join('')+'<button type="button" id="fitAll">看全园</button><button type="button" id="fitNext">看下一站</button>'}
 // 地图高度按屏幕剩余空间算：地图和「下一站」卡片一屏放下，不用滚动
-function sizeMap(){var el=$('lmap');if(!el)return;if(LFS){el.style.height='';return}var top=$('mapBox').getBoundingClientRect().top+window.scrollY,h=window.innerHeight-top-$('tabbar').offsetHeight-10;el.style.height=Math.max(320,Math.round(h))+'px'}
+function sizeMap(){var el=$('lmap');if(!el)return;if(LFS){el.style.height=el.style.minHeight='';return}el.style.minHeight='0';var top=$('mapBox').getBoundingClientRect().top+window.scrollY,h=window.innerHeight-top-$('tabbar').offsetHeight-10;el.style.height=Math.max(240,Math.round(h))+'px'}
 function pinIcon(txt,bg,cls,size){size=size||34;return L.divIcon({className:'',html:'<div class="pn '+(cls||'')+'" style="background:'+bg+';width:'+size+'px;height:'+size+'px">'+esc(txt)+'</div>',iconSize:[size,size],iconAnchor:[size/2,size/2]})}
 function renderMapLeaflet(){
   var st=buildState(),raw=buildState(true),p=mapPark||st.park,P=PARKS[p],plan=getPlan(st),Ls=S.layers||{};
@@ -1153,7 +1153,7 @@ function openSheet(html){if(!$('sheet').classList.contains('on'))SHFOCUS=documen
 function closeSheet(){if(!$('sheet').classList.contains('on'))return;$('sheet').classList.remove('on');document.documentElement.classList.remove('noscroll');var f=SHFOCUS;SHFOCUS=null;if(f&&f.focus&&document.contains(f))try{f.focus({preventScroll:true})}catch(e){}}
 // 提示条：记完一次后 6 秒内可以撤销
 var TOASTT=null,UNDO=null;
-function toast(msg,undo){UNDO=undo||null;$('toast').innerHTML='<span>'+esc(msg)+'</span>'+(undo?'<button type="button" id="undoBtn">撤销</button>':'');$('toast').classList.add('on');clearTimeout(TOASTT);TOASTT=setTimeout(hideToast,6000)}
+function toast(msg,undo,label,ms){UNDO=undo||null;$('toast').innerHTML='<span>'+esc(msg)+'</span>'+(undo?'<button type="button" id="undoBtn">'+esc(label||'撤销')+'</button>':'');$('toast').classList.add('on');clearTimeout(TOASTT);TOASTT=setTimeout(hideToast,ms||6000)}
 function hideToast(){clearTimeout(TOASTT);$('toast').classList.remove('on');$('toast').innerHTML='';UNDO=null}
 function waitSheet(k){
   var r=rideById(k),s=showById(k);
@@ -1244,7 +1244,9 @@ window.addEventListener('online',function(){MAPOFF=false;LTILEFB=false;if(!S.tes
 window.addEventListener('offline',function(){renderAll()});
 document.addEventListener('visibilitychange',function(){if(document.hidden)return;if(!S.test.on&&(!net.last||Date.now()-net.last>120000))refresh();else renderAll()});
 // 离线可用：sw.js 缓存页面、Leaflet、步道数据
-if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
+  // 信号差时先用了缓存的旧页面、随后拿到了新页面：提示刷新一次
+  navigator.serviceWorker.addEventListener('message',function(e){if(e.data&&e.data.type==='fresh-page')toast('页面有更新',function(){location.reload()},'刷新',15000)})}
 }
 </script>
 </body>

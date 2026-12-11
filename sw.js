@@ -1,5 +1,5 @@
 /* 离线缓存：页面外壳、步道数据、Leaflet。实时等待和地图瓦片不缓存，始终走网络。 */
-var CACHE='uo27-shell-2026-12-10a';
+var CACHE='uo27-shell-2026-12-10b';
 var SHELL=['./','index.html','manifest.webmanifest','favicon.svg','icon-192.png','apple-touch-icon.png','data/paths-ioa.json','data/paths-usf.json','data/paths-epic.json'];
 var LEAFLET=['https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css','https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js'];
 self.addEventListener('install',function(e){
@@ -17,10 +17,12 @@ function put(req,res){if(res&&res.ok){var cp=res.clone();caches.open(CACHE).then
 function netFirst(req){
   return new Promise(function(done){
     var settled=false,t=setTimeout(function(){caches.match(req,{ignoreSearch:true}).then(function(r){if(r&&!settled){settled=true;done(r)}})},3000);
-    fetch(req).then(function(res){clearTimeout(t);put(req,res);if(!settled){settled=true;done(res)}}).catch(function(){
+    fetch(req).then(function(res){clearTimeout(t);put(req,res);if(!settled){settled=true;done(res)}else if(req.mode==='navigate'&&res.ok)tell()}).catch(function(){
       clearTimeout(t);caches.match(req,{ignoreSearch:true}).then(function(r){if(!settled){settled=true;done(r||caches.match('index.html').then(function(x){return x||Response.error()}))}})});
   });
 }
+// 已经先用缓存页面回应了，新页面随后才到：告诉页面可以刷新
+function tell(){self.clients.matchAll({type:'window'}).then(function(cs){cs.forEach(function(c){c.postMessage({type:'fresh-page'})})})}
 function cacheFirst(req){return caches.match(req).then(function(r){return r||fetch(req).then(function(res){return put(req,res)})})}
 self.addEventListener('fetch',function(e){
   var req=e.request;if(req.method!=='GET')return;
