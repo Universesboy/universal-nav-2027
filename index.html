@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>环球三园实时导航</title>
+<meta name="description" content="奥兰多环球三园（冒险岛、影城、Epic）2027 年 1 月行程的实时导航：下一站、等待时间、园区地图和路线。">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" defer></script>
@@ -79,8 +80,9 @@ ul.why{margin:6px 0 10px;padding-left:20px}ul.why li{margin:2px 0}
 .bar{height:10px;border-radius:99px;background:var(--panel2);overflow:hidden}.bar i{display:block;height:100%;background:var(--g)}
 .route{list-style:none;margin:8px 0 0;padding:0}
 .route li{display:grid;grid-template-columns:2.2em 3.4em minmax(0,1fr) auto;gap:8px;align-items:center;padding:7px 0;border-bottom:1px dashed var(--line)}
-.route .no{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;background:var(--blue);color:#fff;font-weight:900;font-size:14px}
+.route .no,.nc-row .no{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;background:var(--blue);color:#fff;font-weight:900;font-size:14px}
 .route li.next .no{background:var(--hot);box-shadow:0 0 0 3px var(--hotbg)}
+.route li.empty{display:block;border:0}
 .route li.train .no{background:transparent;color:var(--blueink);font-size:18px}
 .route .t{font-weight:900;font-variant-numeric:tabular-nums;color:var(--blueink)}
 .route .nm{font-weight:800}
@@ -88,7 +90,8 @@ ul.why{margin:6px 0 10px;padding-left:20px}ul.why li{margin:2px 0}
 #chg .banner{animation:none}
 .q-meal{background:var(--obg);color:var(--o)}.q-exp{background:var(--blue2);color:var(--blueink)}
 #lmap{height:62vh;min-height:360px;width:100%;background:var(--panel2)}
-.mapwrap.fs{position:fixed;inset:0;z-index:60;border-radius:0}.mapwrap.fs #lmap{height:100vh}
+.mapwrap.fs{position:fixed;inset:0;z-index:60;border-radius:0}.mapwrap.fs #lmap{height:100vh;height:100dvh}.mapwrap.fs .nextcard{bottom:calc(26px + env(safe-area-inset-bottom))}
+.leaflet-container .leaflet-control-attribution{font-size:10px;line-height:1.5;padding:0 5px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .mapwrap .fsbtn{position:absolute;right:10px;top:10px;z-index:500;min-height:44px;background:var(--panel)}
 .pn{display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;color:#fff;font:900 14px/1 -apple-system,"PingFang SC",sans-serif;border:2.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35)}
 .pn.sq{border-radius:8px}.pn.sm{width:22px;height:22px;font-size:11px}.pn.next{box-shadow:0 0 0 4px #ff5a4e,0 1px 4px rgba(0,0,0,.35)}
@@ -102,7 +105,7 @@ ul.why{margin:6px 0 10px;padding-left:20px}ul.why li{margin:2px 0}
 .fcard h3{margin:0}.fcard .meta{font-size:13px;color:var(--muted)}
 .fcard .acts button{flex:1 1 120px;font-size:14px}
 .zone{font:800 12px/1.2 -apple-system,"PingFang SC",sans-serif;color:var(--muted);text-align:center;letter-spacing:.05em;text-shadow:0 0 3px var(--bg),0 0 3px var(--bg),0 0 6px var(--bg)}
-.nextcard{position:absolute;left:8px;right:8px;bottom:8px;z-index:600;background:var(--panel);border:2px solid var(--hot);border-radius:14px;padding:10px;box-shadow:0 4px 16px rgba(0,0,0,.18)}
+.nextcard{position:absolute;left:8px;right:8px;bottom:26px;z-index:1100;background:var(--panel);border:2px solid var(--hot);border-radius:14px;padding:10px;box-shadow:0 4px 16px rgba(0,0,0,.18)}
 .nc-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center}.nc-main b{font-size:17px}
 .route .no.sm{width:22px;height:22px;font-size:12px;vertical-align:1px}
 .route li.mine{grid-template-columns:28px 3.2em minmax(0,1fr) auto}
@@ -159,6 +162,11 @@ a{color:var(--blueink)}
 @media(max-width:380px){.big b{font-size:44px}.hero .name{font-size:23px}h1{font-size:28px}}
 .osmtiles{filter:grayscale(.85) brightness(1.06) contrast(.88)}
 .darktiles .osmtiles{filter:grayscale(1) invert(1) brightness(.85) contrast(.9)}
+html.noscroll,html.noscroll body{overflow:hidden}
+.sheet .box{overscroll-behavior:contain}
+.toast{position:fixed;left:12px;right:12px;bottom:calc(86px + env(safe-area-inset-bottom));z-index:40;max-width:696px;margin:0 auto;display:none;align-items:center;gap:10px;background:var(--ink);color:var(--bg);border-radius:14px;padding:8px 8px 8px 14px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.28)}
+.toast.on{display:flex}.toast span{flex:1}.toast button{background:transparent;color:inherit;border-color:currentColor;min-width:72px}
+.tr{font-weight:800;white-space:nowrap}.tr.up{color:var(--r)}.tr.down{color:var(--g)}
 </style>
 </head>
 <body>
@@ -236,7 +244,7 @@ a{color:var(--blueink)}
   </section>
 </main>
 
-<nav class="tabbar" role="tablist" aria-label="主导航">
+<nav class="tabbar" id="tabbar" role="tablist" aria-label="主导航">
   <button type="button" role="tab" data-v="now" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>现在</button>
   <button type="button" role="tab" data-v="map" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>地图</button>
   <button type="button" role="tab" data-v="list" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3 6 1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17"/></svg>清单</button>
@@ -244,6 +252,7 @@ a{color:var(--blueink)}
   <button type="button" role="tab" data-v="guide" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5"/></svg>攻略</button>
 </nav>
 
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="shTitle"><div class="box" id="sheetBox"></div></div>
 
 <script>
@@ -620,18 +629,29 @@ function optimizeMine(st0,list){
 /*ENGINE-END*/
 
 // ===== 状态与存储 =====
-var KEY='uo27-nav-v1',S;
-function blank(){return {done:{d1:{},d2:{},d3:{}},manual:{},skip:{},day:null,park:{d1:'ioa',d2:'ioa'},pos:null,hours:{},test:{on:false,date:'2027-01-14',time:'09:00',rain:false,mock:false},cache:{},cacheShows:{},extra:{d1:[],d2:[],d3:[]},mealPref:{},layers:{route:1,rides:1,meal:1,snack:0,exp:0},wsort:0,wf:0,eatf:'all'}}
+var KEY='uo27-nav-v1',VER='2026-12-10a',S;
+function blank(){return {done:{d1:{},d2:{},d3:{}},manual:{},skip:{},day:null,park:{d1:'ioa',d2:'ioa'},pos:null,hours:{},test:{on:false,date:'2027-01-14',time:'09:00',rain:false,mock:false},cache:{},cacheShows:{},extra:{d1:[],d2:[],d3:[]},mealPref:{},layers:{route:1,rides:1,meal:1,snack:0,exp:0},wsort:0,wf:0,eatf:'all',hist:{},theme:'auto'}}
 var mem=null;
 function load(){try{var x=JSON.parse(localStorage.getItem(KEY)||'null');if(x&&x.done)return Object.assign(blank(),x)}catch(e){}return mem||blank()}
 function save(){mem=S;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 S=load();
+function applyTheme(){var t=S.theme;if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);else document.documentElement.removeAttribute('data-theme')}
+applyTheme();
 
 function parkNow(){var t=S.test;if(t.on){var p=t.time.split(':');return {date:t.date,min:(+p[0])*60+(+p[1]),abs:Date.parse(t.date+'T'+t.time+':00-05:00')}}
   var f=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}),o={};
   f.formatToParts(new Date()).forEach(function(p){o[p.type]=p.value});
   return {date:o.year+'-'+o.month+'-'+o.day,min:(+o.hour%24)*60+(+o.minute),abs:Date.now()}}
 function curDay(){var n=parkNow();if(!S.test.on&&S.dayPick&&S.dayPick.date===n.date)return {d:S.dayPick.d,auto:true,picked:true};for(var i=0;i<DAYS.length;i++)if(DAYS[i].date===n.date)return {d:DAYS[i].k,auto:true};return {d:S.day||'d1',auto:false}}
+// 换日（按乐园当地日期）：「先跳过」、手动指定的下一站、最后位置只在当天有效
+function rollover(){var n=parkNow();if(S.stamp!==n.date){S.skip={};S.pin=null;S.pos=null;S.stamp=n.date;save()}}
+// 等待趋势：只记实时数据，保留 2 小时
+function recHist(k,v,now){if(v==null)return;S.hist=S.hist||{};var h=S.hist[k]=(S.hist[k]||[]).filter(function(x){return now-x[0]<120*60000});if(h.length&&now-h[h.length-1][0]<4*60000)h[h.length-1][1]=v;else h.push([now,v])}
+// 和 20–45 分钟前比，变化不到 10 分钟不显示；没有可比的数据返回 null
+function trendOf(k,v,now){if(v==null)return null;var h=(S.hist&&S.hist[k])||[],best=null,bd=1e9;h.forEach(function(x){var a=(now-x[0])/60000;if(a<20||a>45)return;var d=Math.abs(a-30);if(d<bd){bd=d;best=x}});if(!best)return null;var df=v-best[1];return Math.abs(df)>=10?{d:df,age:Math.round((now-best[0])/60000)}:null}
+function trendHtml(k,w){if(w.src!=='live'||w.closed)return '';var t=trendOf(k,w.v,Date.now());return t?' · <span class="tr '+(t.d>0?'up':'down')+'">'+(t.d>0?'▲':'▼')+' 比 '+t.age+' 分钟前'+(t.d>0?'多 ':'少 ')+Math.abs(t.d)+' 分</span>':''}
+// 距下一个园日还有几天；所有园日都过了返回 0
+function daysToTrip(){var t=Date.parse(parkNow().date),n=0;DAYS.forEach(function(x){var d=Math.round((Date.parse(x.date)-t)/864e5);if(d>0&&(!n||d<n))n=d});return n}
 function hoursFor(d){var day=dayById(d),p=S.park[d]||day.parks[0];if(d==='d3')p='epic';var h=S.hours[d+':'+p]||S.hours[d]||null;return h||DEFAULT_HOURS}
 
 // ===== 实时数据 =====
@@ -640,7 +660,7 @@ function norm(s){return String(s||'').toLowerCase().replace(/[™®©]/g,'').rep
 function applyTPW(park,j){
   var now=Date.now(),byId={},byName={};(j.liveData||[]).forEach(function(x){byId[x.id]=x;byName[norm(x.name)]=x});
   RIDES.forEach(function(r){if(r.p!==park)return;var x=byId[r.id]||byName[norm(r.en)];if(!x)return;var q=x.queue||{};
-    S.cache[r.k]={standby:q.STANDBY&&q.STANDBY.waitTime!=null?q.STANDBY.waitTime:null,sr:q.SINGLE_RIDER&&q.SINGLE_RIDER.waitTime!=null?q.SINGLE_RIDER.waitTime:null,srOpen:q.SINGLE_RIDER?true:(r.sr==='yes'?null:false),closed:x.status&&x.status!=='OPERATING',status:x.status,t:now,src:'tpw'}});
+    S.cache[r.k]={standby:q.STANDBY&&q.STANDBY.waitTime!=null?q.STANDBY.waitTime:null,sr:q.SINGLE_RIDER&&q.SINGLE_RIDER.waitTime!=null?q.SINGLE_RIDER.waitTime:null,srOpen:q.SINGLE_RIDER?true:(r.sr==='yes'?null:false),closed:x.status&&x.status!=='OPERATING',status:x.status,t:now,src:'tpw'};if(!S.cache[r.k].closed)recHist(r.k,S.cache[r.k].standby,now)});
   if(PARKS[park].station){var tx=byId[TRAIN[park]];if(tx&&tx.queue&&tx.queue.STANDBY)S.cache['train_'+park]={standby:tx.queue.STANDBY.waitTime,t:now}}
   SHOWS.forEach(function(s){if(s.p!==park)return;var x=byId[s.id]||byName[norm(s.zh)];if(!x||!x.showtimes)return;var n=parkNow(),list=[];
     x.showtimes.forEach(function(t){var st=t.startTime||'';if(st.slice(0,10)===n.date){list.push(toMin(st.slice(11,16)))}});if(list.length)S.cacheShows[s.k]={t:now,list:list}});
@@ -648,14 +668,21 @@ function applyTPW(park,j){
 function applyQT(park,j){
   var now=Date.now(),rides=[];(j.lands||[]).forEach(function(l){rides=rides.concat(l.rides||[])});rides=rides.concat(j.rides||[]);
   var byName={};rides.forEach(function(x){byName[norm(x.name)]=x});
-  RIDES.forEach(function(r){if(r.p!==park)return;var x=byName[norm(r.en)];if(!x)return;S.cache[r.k]={standby:x.wait_time,sr:null,srOpen:null,closed:!x.is_open,t:now,src:'qt'}});
+  RIDES.forEach(function(r){if(r.p!==park)return;var x=byName[norm(r.en)];if(!x)return;S.cache[r.k]={standby:x.wait_time,sr:null,srOpen:null,closed:!x.is_open,t:now,src:'qt'};if(x.is_open)recHist(r.k,x.wait_time,now)});
 }
-function fetchJSON(u){var c=new AbortController(),tm=setTimeout(function(){c.abort()},9000);return fetch(u,{signal:c.signal}).then(function(r){clearTimeout(tm);if(!r.ok)throw new Error('HTTP '+r.status);return r.json()})}
+function fetchJSON(u){var c=new AbortController(),tm=setTimeout(function(){c.abort()},9000);return fetch(u,{signal:c.signal}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}).then(function(j){clearTimeout(tm);return j},function(e){clearTimeout(tm);throw e})}
 function refresh(manual){
-  var d=curDay().d,parks=dayById(d).parks;net.state='loading';renderStatus();
+  if(net.busy)return;
+  var d=curDay().d,parks=dayById(d).parks,want=dayById(d).date;
+  if(navigator.onLine===false){net.state='blocked';net.err='offline';renderAll();return}
+  net.busy=true;net.state='loading';clearTimeout(net.wd);net.wd=setTimeout(function(){net.busy=false},25000);try{renderStatus()}catch(e){}
   var jobs=parks.map(function(p){return fetchJSON('https://api.themeparks.wiki/v1/entity/'+PARKS[p].tpw+'/live').then(function(j){applyTPW(p,j);return 'tpw'}).catch(function(e){return fetchJSON('https://queue-times.com/parks/'+PARKS[p].qt+'/queue_times.json').then(function(j){applyQT(p,j);return 'qt'}).catch(function(e2){throw e})})});
-  var sched=parks.map(function(p){return fetchJSON('https://api.themeparks.wiki/v1/entity/'+PARKS[p].tpw+'/schedule').then(function(j){var n=parkNow();(j.schedule||[]).forEach(function(s){if(s.type==='OPERATING'&&s.date===n.date){var key=d+':'+p;if(!(S.hours[key]&&S.hours[key].manual))S.hours[key]={open:toMin(s.openingTime.slice(11,16)),close:toMin(s.closingTime.slice(11,16)),src:'api'}}})}).catch(function(){})});
+  var sched=parks.map(function(p){return fetchJSON('https://api.themeparks.wiki/v1/entity/'+PARKS[p].tpw+'/schedule').then(function(j){var key=d+':'+p,hit=false;
+    // 开闭园时间取「园日那天」的排期，而不是今天的：行前预览时两者不是同一天
+    (j.schedule||[]).forEach(function(s){if(s.type==='OPERATING'&&s.date===want&&s.openingTime&&s.closingTime){hit=true;if(!(S.hours[key]&&S.hours[key].manual))S.hours[key]={open:toMin(s.openingTime.slice(11,16)),close:toMin(s.closingTime.slice(11,16)),src:'api',date:want}}});
+    if(!hit&&S.hours[key]&&S.hours[key].src==='api'&&S.hours[key].date!==want)delete S.hours[key]}).catch(function(){})});
   Promise.allSettled(jobs.concat(sched)).then(function(res){
+    net.busy=false;clearTimeout(net.wd);
     var ok=res.slice(0,parks.length).filter(function(x){return x.status==='fulfilled'});
     if(ok.length){net.state='live';net.src=ok.map(function(x){return x.value}).indexOf('qt')>=0?'qt':'tpw';net.last=Date.now();net.err=null}
     else{net.state='blocked';net.err=res[0].reason&&res[0].reason.message}
@@ -674,11 +701,13 @@ function buildState(raw){
   var cd=curDay(),d=cd.d,n=parkNow(),day=dayById(d);
   var park=d==='d3'?'epic':(S.park[d]||'ioa');
   var pos=S.pos&&S.pos.park===park?S.pos.ll:PARKS[park].gate;
-  var live={};if(raw){RIDES.forEach(function(r){if(S.cache[r.k])live[r.k]=S.cache[r.k]})}else live=snapLive();
+  // 今天不是园日：按开园时刻预览全天，路线不吃今天的实时数据（晚上会全是「关闭」）
+  var preview=!cd.auto&&!S.test.on,H=hoursFor(d);
+  var live={};if(raw){RIDES.forEach(function(r){if(S.cache[r.k])live[r.k]=S.cache[r.k]})}else if(!preview)live=snapLive();
   var liveShows={};SHOWS.forEach(function(s){var c=S.cacheShows[s.k];if(c&&n.abs-c.t<6*3600000)liveShows[s.k]=c.list});
   var mock=null;if(S.test.on&&S.test.mock){mock={};RIDES.forEach(function(r,i){var h=n.min/60,f=h<10?0.5:h<12?0.9:h<17?1.15:h<19?0.95:0.7;mock[r.k]=Math.max(5,Math.round(r.typ*f*(0.8+((i*37)%40)/100)/5)*5)})}
   var tw=S.cache['train_'+park]&&n.abs-S.cache['train_'+park].t<15*60000?S.cache['train_'+park].standby:null;
-  return {day:d,auto:cd.auto,now:n.min,absNow:n.abs,date:n.date,park:park,pos:pos,hours:hoursFor(d),done:S.done,live:live,manual:S.manual,mock:mock,skip:S.skip,rain:S.test.rain,liveShows:liveShows,trainWait:tw,pin:S.pin||null,extra:S.extra||{},mealPref:S.mealPref||{}};
+  return {day:d,auto:cd.auto,preview:preview,now:preview?H.open-1:n.min,absNow:n.abs,date:n.date,park:park,pos:pos,hours:H,done:S.done,live:live,manual:S.manual,mock:mock,skip:S.skip,rain:S.test.rain,liveShows:liveShows,trainWait:tw,pin:S.pin||null,extra:S.extra||{},mealPref:S.mealPref||{}};
 }
 function wcls(v,closed,stale){if(closed||v==null)return 'w-x';var c=v<=20?'w-g':v<=45?'w-a':v<=75?'w-o':'w-r';return c+(stale?' stale':'')}
 function wcol(v,closed){if(closed||v==null)return '#8a93a8';return v<=20?'#1f9d55':v<=45?'#d49b00':v<=75?'#e0661a':'#d33a2c'}
@@ -687,11 +716,12 @@ function srcTxt(src,age){return src==='live'?'实时 · '+(age<1?'刚刚':age+' 
 
 function renderStatus(){
   var st=buildState(),b=$('dstat');
-  $('clk').textContent=hm(st.now);
-  var H=st.hours,left=H.close-st.now;
-  $('left').textContent=st.now<H.open?'开园 '+hm(H.open)+'（还有 '+(H.open-st.now)+' 分）':left>0?'离闭园 '+Math.floor(left/60)+' 小时 '+(left%60)+' 分':'已闭园';
+  $('clk').textContent=hm(st.preview?parkNow().min:st.now);
+  var H=st.hours,left=H.close-st.now,d0=daysToTrip();
+  $('left').textContent=st.preview?'奥兰多时间 · '+(d0>0?'距出发还有 '+d0+' 天':'行程已结束'):st.now<H.open?'开园 '+hm(H.open)+'（还有 '+(H.open-st.now)+' 分）':left>0?'离闭园 '+Math.floor(left/60)+' 小时 '+(left%60)+' 分':'已闭园';
   b.className='pill';
   if(S.test.on){b.textContent='测试模式';b.className='pill warn'}
+  else if(navigator.onLine===false){b.textContent='离线';b.className='pill warn'}
   else if(net.state==='loading')b.textContent='刷新中…';
   else if(net.state==='live'){var a=Math.round((Date.now()-net.last)/60000);b.textContent='实时 · '+(a<1?'刚刚':a+' 分钟前');if(a>15)b.className='pill warn'}
   else if(net.state==='blocked')b.textContent='手动模式',b.className='pill off';
@@ -701,14 +731,15 @@ function renderSegs(){
   var cd=curDay(),st=buildState();
   $('daySeg').innerHTML=DAYS.map(function(d){return '<button type="button" data-day="'+d.k+'" aria-pressed="'+(d.k===st.day)+'">'+esc(d.short)+'</button>'}).join('');
   var day=dayById(st.day);
-  $('parkSeg').innerHTML=day.parks.length>1?'<span class="left" style="align-self:center">我在：</span>'+day.parks.map(function(p){return '<button type="button" data-park="'+p+'" aria-pressed="'+(p===st.park)+'">'+PARKS[p].zh+'</button>'}).join(''):'';
+  $('parkSeg').innerHTML=day.parks.length>1&&(VIEW==='now'||VIEW==='map')?'<span class="left" style="align-self:center">我在：</span>'+day.parks.map(function(p){return '<button type="button" data-park="'+p+'" aria-pressed="'+(p===st.park)+'">'+PARKS[p].zh+'</button>'}).join(''):'';
 }
 function renderNow(){
   var st=buildState(),rec=recommend(st),day=dayById(st.day),plan=getPlan(st),raw=buildState(true);dayById(st.day).parks.forEach(loadNet);
   var mb='';
-  if(!st.auto)mb+='<div class="banner blue">今天不是园日，正在预览 <b>'+esc(day.zh)+'</b>。到了奥兰多会按当地日期自动切换。想演练某个时刻：设置 → 测试模式。</div>';
+  if(st.preview){var d0=daysToTrip();mb+='<div class="banner blue">'+(d0>0?'距出发还有 <b>'+d0+'</b> 天。':'行程已结束。')+'下面是 <b>'+esc(day.zh)+'</b> 从开园算起的全天预览，按 1 月典型等待估算。到了奥兰多会按当地日期自动切换；想演练某个时刻：设置 → 测试模式。</div>'}
   if(S.test.on)mb+='<div class="banner">测试模式：时钟 '+esc(S.test.date)+' '+esc(S.test.time)+(S.test.rain?' · 下雨':'')+(S.test.mock?' · 等待为<b>模拟数据</b>':'')+'。到园区前记得关掉。</div>';
-  if(net.state==='blocked'&&!S.test.on)mb+='<div class="banner">暂时拿不到实时数据（网络或数据源问题），先用 <b>1 月典型等待</b>和<b>你手动输入的数字</b>计算：看官方 App 后，点下方「全部等待」里的数字更新即可。网络恢复后每 5 分钟自动重试。</div>';
+  if(navigator.onLine===false&&!S.test.on)mb+='<div class="banner"><b>手机现在没有网络。</b>页面、路线和步道都还能用；等待时间用最后一次拿到的数字（旁边标了几分钟前）、1 月典型值和你手动输入的数字。联网后自动刷新。</div>';
+  else if(net.state==='blocked'&&!S.test.on)mb+='<div class="banner">暂时拿不到实时数据（网络或数据源问题），先用 <b>1 月典型等待</b>和<b>你手动输入的数字</b>计算：看官方 App 后，点下方「全部等待」里的数字更新即可。网络恢复后每 5 分钟自动重试。</div>';
   if(rec.tight)mb+='<div class="banner red">时间偏紧：剩下的必玩项目估计要 '+rec.need+' 分钟，离闭园只有 '+rec.left+' 分钟。可选项目已自动降级。</div>';
   $('modeBanner').innerHTML=mb;
   var hb='';
@@ -723,7 +754,7 @@ function renderNow(){
   // 固定事项
   var fx=[];
   rec.later.forEach(function(x){if(x.blocked==='later')fx.push({t:x.at,txt:x.r.zh+'：'+x.why});else if(x.kind==='show'&&x.at)fx.push({t:x.at,txt:x.s.zh+'：'+x.why});else if(x.blocked==='mlater')fx.push({t:x.at,txt:x.txt});else if(x.blocked==='xlater')fx.push({t:null,txt:x.f.zh+'：现在不顺路，路过附近时再插入'});else if(x.blocked==='skip')fx.push({t:x.until,txt:(x.r?x.r.zh:mkName(x.mk))+'：你点了「先跳过」，到点再推荐'});else if(x.blocked==='defer')fx.push({t:null,txt:x.r.zh+'：'+x.why});else if(x.blocked==='rain')fx.push({t:null,txt:x.r.zh+'：下雨停运，雨停后队最短'});else if(x.blocked==='closed')fx.push({t:null,txt:x.r.zh+'：目前关闭'})});
-  rec.all.forEach(function(e){if(e.kind==='show'&&rec.items.indexOf(e)<0)fx.push({t:e.t,txt:e.s.zh+' 开场'})});
+  (rec.all||[]).forEach(function(e){if(e.kind==='show'&&rec.items.indexOf(e)<0)fx.push({t:e.t,txt:e.s.zh+' 开场'})});
   fx.push({t:st.hours.close,txt:'闭园（之前进队都能玩到）'});
   fx.sort(function(a,b){return (a.t==null?9999:a.t)-(b.t==null?9999:b.t)});
   $('fixedList').innerHTML=fx.map(function(f){return '<li><span class="t">'+(f.t==null?'—':hm(f.t))+'</span><span>'+esc(f.txt)+'</span></li>'}).join('');
@@ -734,7 +765,7 @@ function renderNow(){
   $('wlCtl').innerHTML='<button type="button" data-wsort="1" aria-pressed="'+(!!S.wsort)+'">按等待排序</button><button type="button" data-wf="1" aria-pressed="'+(!!S.wf)+'">只看 ≤30 分钟</button>';
   var rows=RIDES.filter(function(r){if(day.parks.indexOf(r.p)<0)return false;if(S.wf){var w=waitInfo(raw,r);return !w.closed&&w.v<=30}return true}).sort(function(a,b){if(S.wsort){var wa=waitInfo(raw,a),wb=waitInfo(raw,b);return (wa.closed?999:wa.v)-(wb.closed?999:wb.v)}return (a.p===st.park?0:1)-(b.p===st.park?0:1)});
   $('waitList').innerHTML=rows.map(function(r){var w=waitInfo(raw,r),t=target(r,st.day),o=optional(r,st.day),dd=doneOf(st,st.day,r.k);
-    return '<li><div><b>'+esc(r.zh)+'</b>'+(t||o?' <span class="small">'+dd+'/'+t+(o?'+'+o:'')+'</span>':' <span class="small">今天不在计划</span>')+'<br><span class="src">'+PARKS[r.p].zh+' · '+esc(srcTxt(w.src,w.age))+(w.srOpen===true?' · SR 开':'')+'</span></div><button type="button" class="'+wcls(w.v,w.closed,w.src==='stale'||w.src==='typ')+'" data-wait="'+r.k+'" aria-label="更新'+esc(r.zh)+'等待">'+(w.closed?(w.rain?'雨停':'关'):esc(w.v))+'</button></li>'}).join('');
+    return '<li><div><b>'+esc(r.zh)+'</b>'+(t||o?' <span class="small">'+dd+'/'+t+(o?'+'+o:'')+'</span>':' <span class="small">今天不在计划</span>')+'<br><span class="src">'+PARKS[r.p].zh+' · '+esc(srcTxt(w.src,w.age))+(w.srOpen===true?' · SR 开':'')+trendHtml(r.k,w)+'</span></div><button type="button" class="'+wcls(w.v,w.closed,w.src==='stale'||w.src==='typ')+'" data-wait="'+r.k+'" aria-label="更新'+esc(r.zh)+'等待">'+(w.closed?(w.rain?'雨停':'关'):esc(w.v))+'</button></li>'}).join('');
   $('attrib').innerHTML=net.src==='qt'?'Powered by <a href="https://queue-times.com/" target="_blank" rel="noopener">Queue-Times.com</a>':net.state==='live'?'等待数据：<a href="https://themeparks.wiki/" target="_blank" rel="noopener">ThemeParks.wiki</a>，约每 5 分钟刷新。':'';
 }
 function catZh(c){return {meal:'正餐',snack:'小吃饮品',exp:'体验'}[c]||''}
@@ -790,12 +821,12 @@ function diffMsg(a,b,why){
   return null;
 }
 function heroCard(e,st){
-  var pre=e.preopen?'开园前 · 到门口后第一站':'现在去';
+  var pre=st&&st.preview?'预览 · 开园后第一站':e.preopen?'开园前 · 到门口后第一站':'现在去';
   if(e.kind==='meal'||e.kind==='extra'){var f=e.f,cr=e.cross?'<button type="button" data-train="'+f.p+'">坐火车到'+PARKS[f.p].zh+'了</button>':'';
     return '<div class="card hero"><div class="lbl">'+pre+'</div><div class="name">'+esc(e.kind==='meal'?MEAL_ZH[e.which]+' · '+f.zh:f.zh)+'</div><div class="chips"><span class="chip '+(f.cat==='exp'?'q-exp':'q-meal')+'">'+(e.kind==='meal'?MEAL_ZH[e.which]:catZh(f.cat))+'</span><span class="chip">'+esc(PARKS[f.p].zh)+'</span><span class="chip">'+esc(f.price)+'</span></div><div class="big"><b>'+e.walk+'</b><span>分钟步行 · 约 '+e.dur+' 分钟</span></div><ul class="why">'+e.reasons.map(function(x){return '<li>'+esc(x)+'</li>'}).join('')+'</ul><div class="acts"><button type="button" class="primary" data-done="'+e.mk+'" data-pos="'+f.k+'">'+(f.cat==='exp'?'体验完了':'吃完了')+'</button>'+cr+'<button type="button" data-skip="'+e.mk+'">先跳过 30 分</button>'+(e.kind==='meal'?'<button type="button" data-mealpick="'+e.which+'">换一家</button>':'')+'</div></div>';}
   if(e.kind==='show')return '<div class="card hero"><div class="lbl">'+pre+'</div><div class="name">'+esc(e.s.zh)+'</div><div class="chips"><span class="chip q-show">表演</span><span class="chip">'+esc(PARKS[e.s.p].zh)+'</span></div><div class="big"><b>'+hm(e.t)+'</b><span>开场 · 步行 '+e.walk+' 分</span></div><ul class="why">'+e.reasons.map(function(x){return '<li>'+esc(x)+'</li>'}).join('')+'</ul><div class="acts"><button type="button" class="primary" data-done="'+e.s.k+'">看完了</button><button type="button" data-skip="'+e.s.k+'">先跳过</button></div></div>';
   var r=e.r,cross=e.cross?'<button type="button" data-train="'+r.p+'">坐火车到'+PARKS[r.p].zh+'了</button>':'';
-  return '<div class="card hero"><div class="lbl">'+pre+'</div><div class="name">'+esc(r.zh)+'</div><div class="chips">'+qchip(e.queue)+'<span class="chip">'+esc(PARKS[r.p].zh)+'</span><span class="chip">'+(e.isOpt?'可选':'还差 '+e.remaining+' 次')+'</span></div><div class="big"><b>'+esc(e.wait)+'</b><span>分钟'+(e.queue!=='standby'?'（普通队 '+esc(e.standby)+'）':'')+' · 步行 '+e.walk+' 分</span></div><p class="src">'+esc(srcTxt(e.src,e.age))+'</p><ul class="why">'+e.reasons.map(function(x){return '<li>'+esc(x)+'</li>'}).join('')+'</ul><p class="small"><b>座位：</b>'+esc(r.seat)+'</p><div class="acts"><button type="button" class="primary" data-done="'+r.k+'">玩完了 +1</button>'+cross+'<button type="button" data-skip="'+r.k+'">先跳过 30 分</button></div></div>';
+  return '<div class="card hero"><div class="lbl">'+pre+'</div><div class="name">'+esc(r.zh)+'</div><div class="chips">'+qchip(e.queue)+'<span class="chip">'+esc(PARKS[r.p].zh)+'</span><span class="chip">'+(e.isOpt?'可选':'还差 '+e.remaining+' 次')+'</span></div><div class="big"><b>'+esc(e.wait)+'</b><span>分钟'+(e.queue!=='standby'?'（普通队 '+esc(e.standby)+'）':'')+' · 步行 '+e.walk+' 分</span></div><p class="src">'+esc(srcTxt(e.src,e.age))+trendHtml(r.k,{src:e.src,v:e.standby})+'</p><ul class="why">'+e.reasons.map(function(x){return '<li>'+esc(x)+'</li>'}).join('')+'</ul><p class="small"><b>座位：</b>'+esc(r.seat)+'</p><div class="acts"><button type="button" class="primary" data-done="'+r.k+'">玩完了 +1</button>'+cross+'<button type="button" data-skip="'+r.k+'">先跳过 30 分</button></div></div>';
 }
 function altCard(e,i){
   if(e.kind==='meal'||e.kind==='extra'){var f=e.f;return '<div class="card alt"><div><span class="small">备选 '+i+'</span><div class="n">'+esc(e.kind==='meal'?MEAL_ZH[e.which]+' · '+f.zh:f.zh)+'</div><div class="chips"><span class="chip q-meal">'+(e.kind==='meal'?'用餐':catZh(f.cat))+'</span><span class="chip">步行 '+e.walk+' 分</span></div><span class="small">'+esc(f.must)+'</span></div><div class="w">'+e.walk+'<span class="small"> 分</span></div><div class="acts" style="grid-column:1/-1"><button type="button" data-done="'+e.mk+'" data-pos="'+f.k+'">'+(f.cat==='exp'?'体验完了':'吃完了')+'</button></div></div>';}
@@ -860,8 +891,8 @@ function renderMapSvg(){
   $('mapBox').innerHTML=g+'</svg>';
   // 另一个园的站点提示
   var other=plan.stops.filter(function(x){return x.kind!=='train'&&x.p!==p});
-  var note='图钉里的数字＝今天第几站，旁边是预计时间；红圈是下一站，颜色是当前等待（灰色小点＝今天不在路线上）。';
-  if(other.length){var nums=other.map(function(x){return x.seq});note='第 '+nums.join('、')+' 站在'+PARKS[other[0].p].zh+'，点「看另一个园」切换。'+note}
+  var note=(navigator.onLine===false||MAPOFF?'在线底图现在加载不了，先用简图，联网后自动换回。':'')+'图钉里的数字＝今天第几站，旁边是预计时间；红圈是下一站，颜色是当前等待（灰色小点＝今天不在路线上）。';
+  if(other.length){var nums=other.filter(function(x){return x.seq}).map(function(x){return x.seq});if(nums.length)note='第 '+nums.join('、')+' 站在'+PARKS[other[0].p].zh+'，点「看另一个园」切换。'+note}
   $('mapNote').textContent=note;
   $('mapStops').innerHTML=parkStops.map(function(x){if(x.train)return '<li class="train"><span class="no" aria-hidden="true">🚆</span><span class="t">'+hm(x.eta)+'</span><span>'+(x.arrive?'坐火车从'+PARKS[x.from].zh+'到站':'霍格沃茨特快 → '+PARKS[x.to].zh)+'</span><span></span></li>';return '<li class="'+(x.k===nextK&&x===seqs[x.k][0]?'next':'')+'"><span class="no">'+x.seq+'</span><span class="t">'+hm(x.kind==='show'?x.start:x.eta)+'</span><span class="nm">'+esc(x.zh.split(' ')[0])+'</span><span class="small">'+(x.kind==='show'?'表演':'约 '+x.wait+' 分')+'</span></li>'}).join('');
   var gps=S.pos&&S.pos.src==='gps';
@@ -943,7 +974,7 @@ function renderGuide(){
   h+='<details><summary>表演（参考场次）</summary>'+SHOWS.map(function(s){return '<div class="ref"><b>'+esc(s.zh)+'</b> <span class="small">'+PARKS[s.p].zh+'</span><br><span class="small">参考场次：'+s.times.join(' / ')+'</span><p>'+esc(s.note)+'</p></div>'}).join('')+'<p class="small">2027 年 1 月官方场次未发布，以上是近年规律；实时模式下自动换成 API 当天场次。表演不接受 SR；谍影重重和两个 Epic 大秀接受 Express。</p></details>';
   h+='<details><summary>2 人同行提示</summary><ul class="why"><li><b>等位：</b>想坐最刺激的位置，在上车口跟工作人员说等前排或后排，一般靠边等下一班。</li><li><b>座位：</b>一排 2 人的项目（海格、VelociCoaster、星尘、驯龙滑翔翼）走普通队或速通都能同排；海格一人摩托一人边斗，第二次交换。</li><li><b>Single Rider：</b>进单人通道就会被拆开坐不同车次。首刷想同坐的项目（魔法部、古灵阁、禁忌之旅）第一遍走普通队或速通。</li><li><b>马里奥卡丁车：</b>一车 4 人，你们会和另外 2 位游客同车。</li><li><b>存包：</b>绿巨人、VelociCoaster、星尘、海格、禁忌之旅、古灵阁都要存包（骑乘期间免费）。金属探测项目两人的手机都要入柜，约好出口集合。</li><li><b>晕车：</b>禁忌之旅、蜘蛛侠、马里奥卡丁车、辛普森排在饭后 1 小时以外。</li><li><b>天气：</b>1 月 10–20°C，早晚凉。雷雨会关停户外过山车，立刻转室内：怪兽实验、魔法部、禁忌之旅、古灵阁、表演；雨停后户外项目重开时队最短。</li><li><b>电量：</b>全天靠手机，2 人至少带 1 块充电宝。</li></ul></details>';
   h+='<details><summary>出发前清单</summary><ul class="why"><li>票面：双园 Park-to-Park；Unlimited 速通日期 1/13、覆盖 2-Park</li><li>App 复查：海格速通状态、侏罗纪漂流开放、三天开闭园时间（填进本页「设置」）</li><li>侏罗纪漂流日带速干衣或备用上衣；每天一件薄外套</li><li>充电宝、防晒、晕车药（禁忌之旅前 30 分钟吃）</li><li>闹钟：Epic 日 07:30，其余两天 07:45</li><li>用测试模式把三天各演练一遍</li></ul></details>';
-  h+='<details><summary>数据来源与口径</summary><p class="small">实时等待、开放状态、Single Rider、表演场次、坐标：<a href="https://themeparks.wiki/" target="_blank" rel="noopener">ThemeParks.wiki</a> 公开 API（备用 <a href="https://queue-times.com/" target="_blank" rel="noopener">Queue-Times.com</a>，使用时页面会显示 Powered by Queue-Times.com）。项目坐标 2026-11-30 抓取；入口位置为大致位置。典型等待、速通名单、SR 状态、座位建议沿用原攻略（2026-11-28 版），规则类信息出发前再核对一次。页面版本 2026-11-30b。拿不到实时数据时自动用典型值＋手动输入。</p></details>';
+  h+='<details><summary>数据来源与口径</summary><p class="small">实时等待、开放状态、Single Rider、表演场次、坐标：<a href="https://themeparks.wiki/" target="_blank" rel="noopener">ThemeParks.wiki</a> 公开 API（备用 <a href="https://queue-times.com/" target="_blank" rel="noopener">Queue-Times.com</a>，使用时页面会显示 Powered by Queue-Times.com）。项目坐标 2026-11-30 抓取；入口位置为大致位置。典型等待、速通名单、SR 状态、座位建议沿用原攻略（2026-11-28 版），规则类信息出发前再核对一次。页面版本 '+VER+'。拿不到实时数据时自动用典型值＋手动输入。</p></details>';
   $('guideBox').innerHTML=h;
 }
 // ===== 吃喝玩 =====
@@ -1019,7 +1050,7 @@ function planMode(d){return (S.mode&&S.mode[d])||'auto'}
 function getPlan(st){var L=myList(st.day);if(planMode(st.day)==='mine'&&L.length)return planMine(st,L);return planDay(st)}
 
 // ===== 地图（重做）=====
-var LTILEFB=false;var LM=null,LG=null,LPARK=null,LFS=false,LTILE=null;
+var LTILEFB=false,MAPOFF=false;var LM=null,LG=null,LPARK=null,LFS=false,LTILE=null;
 var ZONES={
  epic:[['超级任天堂世界',['minecart','mariokart','toadstool']],['黑暗宇宙',['monsters','werewolf','burningblade']],['博克岛',['hiccup','rally','dragonshow','meadhall']],['魔法部',['ministry','cirque','sirene']],['星空公园',['stardust','oakstar','goodnight']]],
  ioa:[['漫威英雄岛',['hulk','spider','doom']],['侏罗纪公园',['velo','river','thunderfalls']],['骷髅岛',['kong']],['霍格莫德',['fj','hagrid','threebroom','hogshead']],['失落大陆',['mythos']],['苏斯地带',['greeneggs']]],
@@ -1031,13 +1062,15 @@ function parkShape(p){var pts=poisOf(p),h=hull(pts),c=[0,0];h.forEach(function(x
 function isDark(){var t=document.documentElement.getAttribute('data-theme');return t==='dark'||(t!=='light'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)}
 function renderMap(){
   renderLayerBar();
-  var online=typeof window.L!=='undefined'&&!S.svgMap;
+  var online=typeof window.L!=='undefined'&&!S.svgMap&&navigator.onLine!==false&&!MAPOFF;
   var st=buildState();dayById(st.day).parks.forEach(loadNet);
   if(online){try{renderMapLeaflet();return}catch(e){console.error(e)}}
   if(LM){LM.remove();LM=null;LG=null;LPARK=null}
   renderMapSvg();
 }
 function renderLayerBar(){var Ls=S.layers||{};$('layerBar').innerHTML=[['rides','全部项目'],['food','吃喝玩']].map(function(o){return '<button type="button" data-layer="'+o[0]+'" aria-pressed="'+(!!Ls[o[0]])+'">'+o[1]+'</button>'}).join('')+'<button type="button" id="fitAll">看全园</button><button type="button" id="fitNext">看下一站</button>'}
+// 地图高度按屏幕剩余空间算：地图和「下一站」卡片一屏放下，不用滚动
+function sizeMap(){var el=$('lmap');if(!el)return;if(LFS){el.style.height='';return}var top=$('mapBox').getBoundingClientRect().top+window.scrollY,h=window.innerHeight-top-$('tabbar').offsetHeight-10;el.style.height=Math.max(320,Math.round(h))+'px'}
 function pinIcon(txt,bg,cls,size){size=size||34;return L.divIcon({className:'',html:'<div class="pn '+(cls||'')+'" style="background:'+bg+';width:'+size+'px;height:'+size+'px">'+esc(txt)+'</div>',iconSize:[size,size],iconAnchor:[size/2,size/2]})}
 function renderMapLeaflet(){
   var st=buildState(),raw=buildState(true),p=mapPark||st.park,P=PARKS[p],plan=getPlan(st),Ls=S.layers||{};
@@ -1045,12 +1078,15 @@ function renderMapLeaflet(){
   var day=dayById(st.day);$('otherParkBtn').style.display=day.parks.length>1?'':'none';
   var box=$('mapBox'),dark=isDark();
   if(!LM){box.innerHTML='<div id="lmap" role="application" aria-label="园区地图"></div><button type="button" class="fsbtn" id="fsBtn">'+(LFS?'退出全屏':'全屏')+'</button><div class="nextcard" id="nextCard"></div>';
-    LM=L.map('lmap',{zoomControl:true,attributionControl:true,maxZoom:20});LG=L.layerGroup().addTo(LM);LTILE=null}
+    LM=L.map('lmap',{zoomControl:true,attributionControl:true,maxZoom:20});LM.attributionControl.setPrefix(false);LG=L.layerGroup().addTo(LM);LTILE=null}
+  sizeMap();LM.invalidateSize();
   var CK='cb1_5l30_1_f2ae5da1c6dd89467db65efd';
   var want=LTILEFB?'osm':(dark?'dark_all':'voyager');
   if(!LTILE||LTILE._kind!==want){if(LTILE)LM.removeLayer(LTILE);
     var osmAttr='© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> 贡献者 · 步道数据 OSM（ODbL）';
-    if(want==='osm'){LTILE=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:20,maxNativeZoom:19,className:'osmtiles',attribution:osmAttr})}
+    if(want==='osm'){LTILE=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:20,maxNativeZoom:19,className:'osmtiles',attribution:osmAttr});
+      // 备用底图也一张都加载不出来：多半是断网，退回简图
+      var e2=0,ok2=0;LTILE.on('tileload',function(){ok2++});LTILE.on('tileerror',function(){if(++e2>=6&&!ok2&&!MAPOFF){MAPOFF=true;setTimeout(renderMap,0)}})}
     else{LTILE=L.tileLayer('https://basemaps.cartocdn.com/rastertiles/'+want+'/{z}/{x}/{y}{r}.png?key='+CK,{maxZoom:20,maxNativeZoom:20,attribution:osmAttr.replace(' · 步道',' · © <a href="https://carto.com/attributions">CARTO</a> · 步道')});
       var errs=0;LTILE.on('tileerror',function(){if(++errs>=4&&!LTILEFB){LTILEFB=true;renderMapLeaflet()}})}
     LTILE._kind=want;LTILE.addTo(LM)}
@@ -1083,7 +1119,7 @@ function renderMapLeaflet(){
   if(me)L.circleMarker(me,{radius:9,color:'#fff',weight:3,fillColor:'#1747d1',fillOpacity:1}).addTo(LG);
   // 视角：默认聚焦「我 → 下一站」
   var nextLL=nextStop&&nextStop.p===p?nextStop.ll:null;
-  if(LPARK!==p||LM._wantFit){var b=LM._wantFit==='all'||!nextLL||!me?L.latLngBounds(poisOf(p)):L.latLngBounds([me,nextLL]);LM.fitBounds(b,{padding:[40,40],maxZoom:18});LPARK=p;LM._wantFit=null}
+  if(LPARK!==p||LM._wantFit){var b=LM._wantFit==='all'||!nextLL||!me?L.latLngBounds(poisOf(p)):L.latLngBounds([me,nextLL]);LM.fitBounds(b,{paddingTopLeft:[40,40],paddingBottomRight:[40,nextStop?150:40],maxZoom:18});LPARK=p;LM._wantFit=null}
   // 下一站卡片
   var nc=$('nextCard');
   if(nextStop&&nextStop.p===p){var seg=segs.length&&segs[0].first?segs[0].c:null,m=seg?pathLen(seg):null,walk=nextStop.e&&nextStop.e.walk!=null?nextStop.e.walk:(m?Math.round(m/70):null);
@@ -1108,11 +1144,17 @@ function focusItem(k){var r=rideById(k)||showById(k)||foodById(k);if(!r)return;v
   mapPark=r.p;var f=foodById(k);if(f&&!(S.layers||{})[f.cat]){S.layers[f.cat]=1;save()}
   goView('map');if(LM){LPARK=r.p;LM.setView(r.ll,18)}$('mapSres').innerHTML='';$('mapSearch').value='';}
 function goView(v){VIEW=v;document.querySelectorAll('.tabbar button').forEach(function(x){x.setAttribute('aria-selected',String(x.getAttribute('data-v')===v))});document.querySelectorAll('.view').forEach(function(x){x.classList.toggle('on',x.id==='v-'+v)});renderAll();window.scrollTo(0,0)}
-function renderAll(){renderStatus();renderSegs();if(VIEW==='now')renderNow();if(VIEW==='map')renderMap();if(VIEW==='list')renderList();if(VIEW==='eat')renderEat();if(VIEW==='guide')renderGuide()}
+function renderAll(){rollover();renderStatus();renderSegs();if(VIEW==='now')renderNow();if(VIEW==='map')renderMap();if(VIEW==='list')renderList();if(VIEW==='eat')renderEat();if(VIEW==='guide')renderGuide()}
 
 // ===== 弹层 =====
-function openSheet(html){$('sheetBox').innerHTML=html;$('sheet').classList.add('on');var f=$('sheetBox').querySelector('button');if(f)f.focus()}
-function closeSheet(){$('sheet').classList.remove('on')}
+// 打开时锁住背景滚动；关闭后焦点回到打开它的按钮
+var SHFOCUS=null;
+function openSheet(html){if(!$('sheet').classList.contains('on'))SHFOCUS=document.activeElement;$('sheetBox').innerHTML=html;$('sheet').classList.add('on');document.documentElement.classList.add('noscroll');var f=$('sheetBox').querySelector('button');if(f)f.focus()}
+function closeSheet(){if(!$('sheet').classList.contains('on'))return;$('sheet').classList.remove('on');document.documentElement.classList.remove('noscroll');var f=SHFOCUS;SHFOCUS=null;if(f&&f.focus&&document.contains(f))try{f.focus({preventScroll:true})}catch(e){}}
+// 提示条：记完一次后 6 秒内可以撤销
+var TOASTT=null,UNDO=null;
+function toast(msg,undo){UNDO=undo||null;$('toast').innerHTML='<span>'+esc(msg)+'</span>'+(undo?'<button type="button" id="undoBtn">撤销</button>':'');$('toast').classList.add('on');clearTimeout(TOASTT);TOASTT=setTimeout(hideToast,6000)}
+function hideToast(){clearTimeout(TOASTT);$('toast').classList.remove('on');$('toast').innerHTML='';UNDO=null}
 function waitSheet(k){
   var r=rideById(k),s=showById(k);
   if(s){openSheet('<h2 style="margin-top:0">'+esc(s.zh)+'</h2><p class="small">'+PARKS[s.p].zh+'</p><p>'+esc(s.note)+'</p><p class="small">参考场次：'+s.times.join(' / ')+'</p><div class="acts"><button type="button" class="primary" data-done="'+s.k+'">看完了</button><button type="button" data-addplan="'+s.k+'">加入计划</button><button type="button" data-close="1">关闭</button></div>');return}
@@ -1121,17 +1163,21 @@ function waitSheet(k){
 }
 function settingsSheet(){
   var st=buildState(),d=st.day,h=st.hours,t=S.test;
-  openSheet('<h2 style="margin-top:0">设置</h2><h3>'+esc(dayById(d).zh)+' 开闭园时间</h3><p class="small">'+(h.src==='api'?'来自 API':'默认 9:00–21:00，出发前按官方 App 改')+'</p><div class="row2"><label>开园<input type="time" id="hOpen" value="'+hm(h.open)+'"></label><label>闭园<input type="time" id="hClose" value="'+hm(h.close)+'"></label></div><button type="button" id="hSave" style="margin-top:8px;width:100%">保存开闭园时间</button><h3>测试模式（演练用）</h3><div class="row2"><label><input type="checkbox" id="tOn" '+(t.on?'checked':'')+' style="min-height:auto;width:22px;height:22px;vertical-align:-4px"> 开启</label><label><input type="checkbox" id="tRain" '+(t.rain?'checked':'')+' style="min-height:auto;width:22px;height:22px;vertical-align:-4px"> 下雨</label><label><input type="checkbox" id="tMock" '+(t.mock?'checked':'')+' style="min-height:auto;width:22px;height:22px;vertical-align:-4px"> 模拟等待</label></div><div class="row2" style="margin-top:8px"><label>日期<select id="tDate">'+DAYS.map(function(x){return '<option value="'+x.date+'"'+(x.date===t.date?' selected':'')+'>'+x.zh+'</option>'}).join('')+'</select></label><label>时间<input type="time" id="tTime" value="'+esc(t.time)+'"></label></div><div class="acts" style="margin-top:10px"><button type="button" class="primary" id="tSave">应用</button><button type="button" id="refreshBtn">立即刷新数据</button></div><h3>数据</h3><button type="button" id="resetBtn" style="width:100%">清空完成记录和手动数据</button><div id="resetConfirm"></div><div class="acts" style="margin-top:12px"><button type="button" data-close="1">关闭</button></div>');
+  openSheet('<h2 style="margin-top:0">设置</h2><h3>'+esc(dayById(d).zh)+' 开闭园时间</h3><p class="small">'+(h.src==='api'?'来自 API':'默认 9:00–21:00，出发前按官方 App 改')+'</p><div class="row2"><label>开园<input type="time" id="hOpen" value="'+hm(h.open)+'"></label><label>闭园<input type="time" id="hClose" value="'+hm(h.close)+'"></label></div><button type="button" id="hSave" style="margin-top:8px;width:100%">保存开闭园时间</button><h3>测试模式（演练用）</h3><div class="row2"><label><input type="checkbox" id="tOn" '+(t.on?'checked':'')+' style="min-height:auto;width:22px;height:22px;vertical-align:-4px"> 开启</label><label><input type="checkbox" id="tRain" '+(t.rain?'checked':'')+' style="min-height:auto;width:22px;height:22px;vertical-align:-4px"> 下雨</label><label><input type="checkbox" id="tMock" '+(t.mock?'checked':'')+' style="min-height:auto;width:22px;height:22px;vertical-align:-4px"> 模拟等待</label></div><div class="row2" style="margin-top:8px"><label>日期<select id="tDate">'+DAYS.map(function(x){return '<option value="'+x.date+'"'+(x.date===t.date?' selected':'')+'>'+x.zh+'</option>'}).join('')+'</select></label><label>时间<input type="time" id="tTime" value="'+esc(t.time)+'"></label></div><div class="acts" style="margin-top:10px"><button type="button" class="primary" id="tSave">应用</button><button type="button" id="refreshBtn">立即刷新数据</button></div><h3>外观</h3><div class="layerbar" role="group" aria-label="外观">'+[['auto','跟随系统'],['light','浅色'],['dark','深色']].map(function(o){return '<button type="button" data-theme-set="'+o[0]+'" aria-pressed="'+((S.theme||'auto')===o[0])+'">'+o[1]+'</button>'}).join('')+'</div><h3>数据</h3><button type="button" id="resetBtn" style="width:100%">清空完成记录和手动数据</button><div id="resetConfirm"></div><p class="small">页面版本 '+VER+'</p><div class="acts" style="margin-top:12px"><button type="button" data-close="1">关闭</button></div>');
 }
 
 // ===== 事件 =====
 function bump(d,k,n){S.done[d]=S.done[d]||{};S.done[d][k]=Math.max(0,(S.done[d][k]||0)+n);var r=rideById(k)||showById(k)||foodById(k);if(n>0&&r){S.pos={park:r.p,ll:r.ll,t:Date.now(),src:'done'};if(d!=='d3'&&(d==='d1'||d==='d2'))S.park[d]=r.p}if(S.skip[k])delete S.skip[k];if(n>0&&S.pin===k)S.pin=null;CHG=n>0?'done':'你撤销了一次记录';save();renderAll()}
 document.addEventListener('click',function(ev){
   var b=ev.target.closest('button,[data-pin]');if(!b)return;var st=buildState(),A=function(n){return b.getAttribute(n)};
+  if(b.id==='undoBtn'){var un=UNDO;hideToast();if(un)un();return}
+  if(A('data-theme-set')){S.theme=A('data-theme-set');applyTheme();save();b.parentNode.querySelectorAll('button').forEach(function(x){x.setAttribute('aria-pressed',String(x===b))});renderAll();return}
   if(A('data-v')){if(A('data-v')==='map')mapPark=null;goView(A('data-v'));return}
   if(A('data-day')){var dk=A('data-day');S.day=dk;mapPark=null;if(S.test.on){S.test.date=dayById(dk).date}else if(curDay().auto){S.dayPick={d:dk,date:parkNow().date}}save();renderAll();return}
   if(A('data-park')){S.park[st.day]=A('data-park');S.pos=null;save();renderAll();return}
-  if(A('data-done')){var pk=A('data-pos');if(pk){var ff=foodById(pk);if(ff){S.pos={park:ff.p,ll:ff.ll,t:Date.now(),src:'done'};if(st.day!=='d3')S.park[st.day]=ff.p}}bump(st.day,A('data-done'),1);closeSheet();return}
+  if(A('data-done')){var dk0=A('data-done'),snap=JSON.stringify({done:S.done,pos:S.pos||null,park:S.park,skip:S.skip,pin:S.pin||null});
+    var pk=A('data-pos');if(pk){var ff=foodById(pk);if(ff){S.pos={park:ff.p,ll:ff.ll,t:Date.now(),src:'done'};if(st.day!=='d3')S.park[st.day]=ff.p}}bump(st.day,dk0,1);closeSheet();
+    toast('已记录：'+mkName(dk0)+' +1',function(){var o=JSON.parse(snap);S.done=o.done;S.pos=o.pos;S.park=o.park;S.skip=o.skip;S.pin=o.pin;CHG='你撤销了一次记录';save();renderAll()});return}
   if(A('data-mode')){S.mode=S.mode||{};S.mode[st.day]=A('data-mode');CHG=A('data-mode')==='mine'?'切到我的计划':'切到自动推荐';save();renderAll();return}
   if(A('data-addplan')){var apk=A('data-addplan');myList(st.day).push({k:apk});S.mode=S.mode||{};S.mode[st.day]='mine';CHG='你把 '+mkName(apk)+' 加入了计划';save();closeSheet();renderAll();return}
   if(A('data-mv')){var mv=A('data-mv').split(':'),L0=myList(st.day),i0=+mv[0],j0=i0+(+mv[1]);if(j0>=0&&j0<L0.length){var t0=L0[i0];L0[i0]=L0[j0];L0[j0]=t0;CHG='你调整了顺序';save();renderAll()}return}
@@ -1152,8 +1198,8 @@ document.addEventListener('click',function(ev){
   if(A('data-focus')){closeSheet();focusItem(A('data-focus'));return}
   if(A('data-wsort')){S.wsort=S.wsort?0:1;save();renderNow();return}
   if(A('data-wf')){S.wf=S.wf?0:1;save();renderNow();return}
-  if(b.id==='fsBtn'){LFS=!LFS;$('mapBox').classList.toggle('fs',LFS);b.textContent=LFS?'退出全屏':'全屏';setTimeout(function(){if(LM)LM.invalidateSize()},60);return}
-  if(A('data-skip')){var sk=A('data-skip');S.skip[sk]=st.now+30;if(S.pin===sk)S.pin=null;CHG='你跳过了 '+mkName(sk);save();renderAll();return}
+  if(b.id==='fsBtn'){LFS=!LFS;$('mapBox').classList.toggle('fs',LFS);b.textContent=LFS?'退出全屏':'全屏';sizeMap();setTimeout(function(){if(LM)LM.invalidateSize()},60);return}
+  if(A('data-skip')){var sk=A('data-skip');if(st.preview){closeSheet();toast('预览时不记「先跳过」，到园区当天才生效');return}S.skip[sk]=st.now+30;if(S.pin===sk)S.pin=null;CHG='你跳过了 '+mkName(sk);save();renderAll();return}
   if(A('data-first')){var fk=A('data-first');S.pin=fk;CHG='你指定先去 '+mkName(fk);save();renderAll();window.scrollTo({top:0,behavior:'smooth'});return}
   if(A('data-train')){var p=A('data-train');S.park[st.day]=p;S.pos={park:p,ll:PARKS[p].station,t:Date.now(),src:'train'};S.done[st.day]['train']=(S.done[st.day]['train']||0)+1;save();renderAll();return}
   if(A('data-inc')){var a=A('data-inc').split(':');bump(a[0],a[1],1);return}
@@ -1192,7 +1238,13 @@ window.addEventListener('load',function(){if(VIEW==='map')renderMap()});
 renderAll();refresh();
 var rsz;window.addEventListener('resize',function(){clearTimeout(rsz);rsz=setTimeout(function(){if(VIEW==='map')renderMap()},200)});
 setInterval(function(){if(!S.test.on)refresh()},5*60000);
-setInterval(function(){renderStatus();if(VIEW==='now')renderNow()},30000);
+setInterval(function(){rollover();renderStatus();if(VIEW==='now')renderNow()},30000);
+// 手机放口袋后定时器会停：回到前台、恢复联网时马上补一次刷新
+window.addEventListener('online',function(){MAPOFF=false;LTILEFB=false;if(!S.test.on)refresh();else renderAll()});
+window.addEventListener('offline',function(){renderAll()});
+document.addEventListener('visibilitychange',function(){if(document.hidden)return;if(!S.test.on&&(!net.last||Date.now()-net.last>120000))refresh();else renderAll()});
+// 离线可用：sw.js 缓存页面、Leaflet、步道数据
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
 }
 </script>
 </body>

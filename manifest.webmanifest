@@ -1,1 +1,24 @@
-{"name":"环球三园实时导航","short_name":"环球导航","start_url":"./","display":"standalone","background_color":"#0b2470","theme_color":"#1747d1","icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png"}]}
+{
+  "id": "./",
+  "name": "环球三园实时导航",
+  "short_name": "环球导航",
+  "description": "奥兰多环球三园 2027 年 1 月行程的实时导航：下一站、等待时间、地图和路线。",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b2470",
+  "theme_color": "#1747d1",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
