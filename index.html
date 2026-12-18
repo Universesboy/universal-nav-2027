@@ -704,7 +704,8 @@ function buildState(raw){
   // 今天不是园日：按开园时刻预览全天，路线不吃今天的实时数据（晚上会全是「关闭」）
   var preview=!cd.auto&&!S.test.on,H=hoursFor(d);
   var live={};if(raw){RIDES.forEach(function(r){if(S.cache[r.k])live[r.k]=S.cache[r.k]})}else if(!preview)live=snapLive();
-  var liveShows={};SHOWS.forEach(function(s){var c=S.cacheShows[s.k];if(c&&n.abs-c.t<6*3600000)liveShows[s.k]=c.list});
+  // 实时场次只属于今天：行前预览的园日不是今天，用参考场次
+  var liveShows={};if(!preview)SHOWS.forEach(function(s){var c=S.cacheShows[s.k];if(c&&n.abs-c.t<6*3600000)liveShows[s.k]=c.list});
   var mock=null;if(S.test.on&&S.test.mock){mock={};RIDES.forEach(function(r,i){var h=n.min/60,f=h<10?0.5:h<12?0.9:h<17?1.15:h<19?0.95:0.7;mock[r.k]=Math.max(5,Math.round(r.typ*f*(0.8+((i*37)%40)/100)/5)*5)})}
   var tw=S.cache['train_'+park]&&n.abs-S.cache['train_'+park].t<15*60000?S.cache['train_'+park].standby:null;
   return {day:d,auto:cd.auto,preview:preview,now:preview?H.open-1:n.min,absNow:n.abs,date:n.date,park:park,pos:pos,hours:H,done:S.done,live:live,manual:S.manual,mock:mock,skip:S.skip,rain:S.test.rain,liveShows:liveShows,trainWait:tw,pin:S.pin||null,extra:S.extra||{},mealPref:S.mealPref||{}};
