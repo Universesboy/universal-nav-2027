@@ -353,6 +353,7 @@ function evalMeal(st,w){
   if(!f)return null;
   var walk=walkMin(st.pos,f.ll),cross=0;
   if(f.p!==st.park&&PARKS[f.p].station&&PARKS[st.park].station){cross=walkMin(st.pos,PARKS[st.park].station)+TRAIN.typ+5+walkMin(PARKS[f.p].station,f.ll);walk=cross}
+  if(st.now+walk>=parkHours(st,f.p).close)return null;
   var score=130+(st.now-win.from)*1.5-walk;if(st.now>win.to-30)score+=100;
   var reasons=[MEAL_ZH[w]+'时间（'+hm(win.from)+'–'+hm(win.to)+'），离你步行约 '+walk+' 分','推荐：'+f.must];
   if(f.mo==='y')reasons.push('可以用 App 移动点餐：出发时下单，到了直接取或等送餐');else if(f.mo==='?')reasons.push('这一区多数餐厅能 App 下单，以 App 为准');
@@ -366,10 +367,15 @@ function evalExtra(st,k){
   if(st.skip&&st.skip[k]&&st.skip[k]>st.now)return {blocked:'skip',until:st.skip[k],mk:k};
   var walk=walkMin(st.pos,f.ll),cross=0;
   if(f.p!==st.park&&PARKS[f.p].station&&PARKS[st.park].station){cross=walkMin(st.pos,PARKS[st.park].station)+TRAIN.typ+5+walkMin(PARKS[f.p].station,f.ll);walk=cross}
+  if(st.now+walk>=parkHours(st,f.p).close)return null;
   var score=(walk<=6?210-walk*15:75-walk*6)-(cross?60:0);
   return {kind:'extra',f:f,mk:k,walk:walk,cross:cross,score:score,reasons:['你加进路线的'+({snack:'小吃',exp:'体验',meal:'餐厅'}[f.cat]||'')+'：'+f.must,'顺路时插入，不挤掉必玩项目'],dur:f.dur||15,wait:0};
 }
 var DEFAULT_HOURS={open:540,close:1260}; // 9:00–21:00，实时模式读 API 开放时间
+// 双园日两个园的开闭园时间可能不同（例如 1/12 影城 18:00 闭园、冒险岛 19:00）：每个项目按它所在园的时间算
+function parkHours(st,p){return (st.hoursBy&&st.hoursBy[p])||st.hours}
+function dayOpen(st){var o=st.hours.open;if(st.hoursBy)Object.keys(st.hoursBy).forEach(function(p){o=Math.min(o,st.hoursBy[p].open)});return o}
+function dayClose(st){var c=st.hours.close;if(st.hoursBy)Object.keys(st.hoursBy).forEach(function(p){c=Math.max(c,st.hoursBy[p].close)});return c}
 var DUSK=17*60+40; // 1 月中旬奥兰多日落约 17:50
 var PRIO_W={must:100,want:72,route:45,opt:28};
 
@@ -410,7 +416,7 @@ function waitInfo(st,r){
 
 // 每个项目今天是否可做、走哪条队、有效等待
 function evaluate(st,r){
-  var d=st.day,day=dayById(d),now=st.now,H=st.hours,open=H.open,close=H.close;
+  var d=st.day,day=dayById(d),now=st.now,H=parkHours(st,r.p),open=H.open,close=H.close;
   var dn=doneOf(st,d,r.k),tg=st.tgtO?(st.tgtO[r.k]||0):target(r,d),op=st.tgtO?0:optional(r,d);
   if(tg+op===0)return null;
   if(dn>=tg+op)return null;
@@ -456,6 +462,8 @@ function evaluate(st,r){
     var tw=(st.trainWait!=null?st.trainWait:TRAIN.typ);if(day.express)tw=Math.min(tw,10);
     cross=walkMin(st.pos,PARKS[st.park].station)+tw+5+walkMin(PARKS[r.p].station,r.ll);walk=cross;
   }
+  // 这个园还没开、但当天已经有园开了（双园日开园时间不同）：到它开园再去；不算「等最佳时段」，不拦住已开园的项目
+  if(now+walk<open&&(cross||open>dayOpen(st)||now>=dayOpen(st)))return {r:r,blocked:'notopen',at:open-walk,why:PARKS[r.p].zh+' '+hm(open)+' 开园'};
   var pw=PRIO_W[r.prio]||40;if(isOpt)pw=PRIO_W.opt;
   var remaining=tg-dn;var remF=1+0.15*Math.max(0,remaining-1);
   var ratio=(r.typ+10)/(eff+10);ratio=Math.max(0.5,Math.min(1.8,ratio));
@@ -507,21 +515,19 @@ function evalShow(st,s){
 }
 
 function recommend(st){
-  var out=[],later=[],H=st.hours;
-  if(st.now>=H.close)return {closed:true,items:[],later:[]};
+  var out=[],later=[],H=st.hours,DC=dayClose(st);
+  if(st.now>=DC)return {closed:true,items:[],later:[]};
   RIDES.forEach(function(r){if(dayById(st.day).parks.indexOf(r.p)<0)return;var e=evaluate(st,r);if(!e)return;if(e.blocked){later.push(e);return}out.push(e)});
   SHOWS.forEach(function(s){if(dayById(st.day).parks.indexOf(s.p)<0)return;var e=evalShow(st,s);if(!e||e.blocked)return;if(e.score>0)out.push(e);else later.push({s:s,kind:'show',at:e.t,why:'下一场 '+hm(e.t)})});
   ['lunch','dinner'].forEach(function(w){if(st.tgtO&&!st.tgtO['meal_'+w])return;var e=evalMeal(st,w);if(!e)return;if(e.blocked){later.push(e);return}out.push(e)});
   ((st.extra&&st.extra[st.day])||[]).forEach(function(k){var e=evalExtra(st,k);if(!e)return;if(e.blocked){later.push(e);return}if(e.score>0||st.pin===k)out.push(e);else later.push({blocked:'xlater',f:e.f})});
   // 剩余必玩时间预算：时间不够时砍可选项
-  var left=H.close-st.now,need=0;
+  var left=DC-st.now,need=0;
   RIDES.forEach(function(r){if(dayById(st.day).parks.indexOf(r.p)<0)return;var rem=target(r,st.day)-doneOf(st,st.day,r.k);if(rem>0&&r.prio==='must')need+=rem*(Math.min(r.typ,60)*(dayById(st.day).express&&r.ex?0.3:0.7)+r.dur+6)});
   var tight=need>left*0.85;
   out.forEach(function(e){if(e.kind==='ride'){if(tight&&e.r.prio==='must'&&!e.isOpt)e.score*=1.25;if(tight&&(e.isOpt||e.r.prio==='opt'))e.score*=0.3;}});
   out.sort(function(a,b){return b.score-a.score});
-  if(st.now<H.open){
-    out.forEach(function(e){e.preopen=true});
-  }
+  out.forEach(function(e){var p=e.r?e.r.p:e.s?e.s.p:e.f?e.f.p:st.park;if(st.now<parkHours(st,p).open)e.preopen=true});
   return {items:out.slice(0,3),all:out,later:later,tight:tight,need:Math.round(need),left:left};
 }
 function hourF(t){var h=t/60;return h<10?0.6:h<12?0.9:h<17?1.15:h<19?0.95:0.75}
@@ -530,10 +536,11 @@ function keyOf(e){return e.kind==='show'?e.s.k:(e.kind==='meal'||e.kind==='extra
 function planDay(st0){
   var H=st0.hours,cp=JSON.parse(JSON.stringify({done:st0.done,skip:st0.skip||{}}));
   var S2=Object.assign({},st0,{done:cp.done,skip:cp.skip});
-  if(S2.now<H.open)S2.now=H.open;
+  if(S2.now<dayOpen(S2))S2.now=dayOpen(S2);
   S2.plan0=S2.now;
   var stops=[],guard=0,pin=st0.pin||null,seq=0;
-  while(guard++<90&&S2.now<H.close){
+  var DC=dayClose(S2);
+  while(guard++<90&&S2.now<DC){
     var rec=recommend(S2),pick=null,pinned=false;
     if(pin){
       for(var i=0;i<rec.all.length;i++)if(keyOf(rec.all[i])===pin){pick=rec.all[i];break}
@@ -549,7 +556,7 @@ function planDay(st0){
     }
     if(!pick){
       var nxt=null;rec.later.forEach(function(x){if(x.blocked==='xlater')return;var a=x.at!=null?x.at:x.until;if(a!=null&&a>S2.now&&(nxt==null||a<nxt))nxt=a});
-      if(nxt==null||nxt>=H.close)break;S2.now=nxt;continue;
+      if(nxt==null||nxt>=DC)break;S2.now=nxt;continue;
     }
     if(pick.kind==='meal'||pick.kind==='extra'){
       var f=pick.f;if(pick.cross){stops.push({kind:'train',from:S2.park,to:f.p,eta:S2.now,ll:PARKS[S2.park].station});}
@@ -578,7 +585,7 @@ function itemOf(k){if(k.indexOf('meal_')===0)return {kind:'meal',which:k.slice(5
 function planMine(st0,list){
   var H=st0.hours,cp=JSON.parse(JSON.stringify({done:st0.done}));
   var S2=Object.assign({},st0,{done:cp.done,skip:{}});
-  if(S2.now<H.open)S2.now=H.open;S2.plan0=S2.now;
+  if(S2.now<dayOpen(S2))S2.now=dayOpen(S2);S2.plan0=S2.now;
   var stops=[],seq=0,used={},bad=0;
   list.forEach(function(it,idx){
     var k=it.k,o=itemOf(k);if(!o)return;
@@ -589,8 +596,8 @@ function planMine(st0,list){
     var e=null,warn=null,p,ll,zh;
     if(o.kind==='ride'){e=evaluate(T,o.r);p=o.r.p;ll=o.r.ll;zh=o.r.zh;
       var isLast=idx===list.length-1;
-      if(e&&e.blocked==='later'&&isLast&&e.at<H.close){stops.push({kind:'gap',eta:S2.now,until:e.at,zh:'自由活动（等 '+zh.split(' ')[0]+' 的最佳时段）'});S2.now=e.at;T=Object.assign({},S2,{tgtO:tg});e=evaluate(T,o.r)}
-      if(e&&e.blocked){warn=e.blocked==='later'?('建议 '+hm(e.at)+' 以后：'+e.why):e.blocked==='defer'?e.why:e.blocked==='rain'?'下雨停运':e.blocked==='closed'?'目前关闭':e.blocked==='closed-time'?'到那儿已闭园':'暂不可玩';
+      if(e&&((e.blocked==='later'&&isLast)||e.blocked==='notopen')&&e.at<parkHours(S2,o.r.p).close){stops.push({kind:'gap',eta:S2.now,until:e.at,zh:e.blocked==='notopen'?'自由活动（等'+e.why+'）':'自由活动（等 '+zh.split(' ')[0]+' 的最佳时段）'});S2.now=e.at;T=Object.assign({},S2,{tgtO:tg});e=evaluate(T,o.r)}
+      if(e&&e.blocked){warn=e.blocked==='later'?('建议 '+hm(e.at)+' 以后：'+e.why):e.blocked==='defer'?e.why:e.blocked==='rain'?'下雨停运':e.blocked==='closed'?'目前关闭':e.blocked==='closed-time'?'到那儿已闭园':e.blocked==='notopen'?e.why:'暂不可玩';
         var w=waitInfo(T,o.r);e={kind:'ride',r:o.r,queue:'standby',wait:w.closed?null:w.v,walk:walkMin(S2.pos,o.r.ll),cross:0,reasons:[]}}}
     else if(o.kind==='show'){p=o.s.p;ll=o.s.ll;zh=o.s.zh;var walk=walkMin(S2.pos,o.s.ll),nx=nextShowtimes(S2,o.s).filter(function(t){return t>=S2.now+walk+5});
       if(!nx.length){warn='今天已经没有赶得上的场次';e={kind:'show',s:o.s,t:S2.now+walk,walk:walk,reasons:[]}}else e={kind:'show',s:o.s,t:nx[0],walk:walk,reasons:['开场 '+hm(nx[0])]}}
@@ -605,7 +612,7 @@ function planMine(st0,list){
     if(o.kind==='ride'){wait=e.wait;dur=(wait||0)+o.r.dur+2}
     else if(o.kind==='show'){eta=e.t-20;dur=Math.max(0,e.t-(S2.now+e.walk))+o.s.len+2;eta=Math.min(e.t,S2.now+e.walk)}
     else dur=e.dur;
-    if(!warn&&eta>H.close)warn='超过闭园时间（'+hm(H.close)+'）';
+    var Hp=parkHours(S2,p);if(!warn&&eta>Hp.close)warn='超过'+(dayById(S2.day).parks.length>1?PARKS[p].zh:'')+'闭园时间（'+hm(Hp.close)+'）';
     if(warn)bad++;
     seq++;stops.push({seq:seq,kind:o.kind,k:k,mk:o.f?o.f.k:(o.kind==='meal'?e.f.k:k),p:p,ll:ll,zh:zh,eta:eta,start:o.kind==='show'?e.t:null,queue:e.queue,wait:wait,dur:dur,e:e,warn:warn,idx:idx,lock:!!it.lock,cat:o.f?o.f.cat:(o.kind==='meal'?'meal':null)});
     S2.now=(o.kind==='show'?Math.max(S2.now+e.walk,e.t)+o.s.len+2:eta+dur);S2.pos=ll;S2.park=p;
@@ -652,7 +659,9 @@ function trendOf(k,v,now){if(v==null)return null;var h=(S.hist&&S.hist[k])||[],b
 function trendHtml(k,w){if(w.src!=='live'||w.closed)return '';var t=trendOf(k,w.v,Date.now());return t?' · <span class="tr '+(t.d>0?'up':'down')+'">'+(t.d>0?'▲':'▼')+' 比 '+t.age+' 分钟前'+(t.d>0?'多 ':'少 ')+Math.abs(t.d)+' 分</span>':''}
 // 距下一个园日还有几天；所有园日都过了返回 0
 function daysToTrip(){var t=Date.parse(parkNow().date),n=0;DAYS.forEach(function(x){var d=Math.round((Date.parse(x.date)-t)/864e5);if(d>0&&(!n||d<n))n=d});return n}
-function hoursFor(d){var day=dayById(d),p=S.park[d]||day.parks[0];if(d==='d3')p='epic';var h=S.hours[d+':'+p]||S.hours[d]||null;return h||DEFAULT_HOURS}
+function hoursFor(d,p){var day=dayById(d);p=p||S.park[d]||day.parks[0];if(d==='d3')p='epic';var h=S.hours[d+':'+p]||S.hours[d]||null;
+  // 这个园没拿到时间（排期请求失败）：借用同一天另一个园的，不要退回 9:00–21:00 把全天拉长
+  if(!h)day.parks.forEach(function(q){if(!h&&S.hours[d+':'+q])h=S.hours[d+':'+q]});return h||DEFAULT_HOURS}
 
 // ===== 实时数据 =====
 var net={state:'idle',src:null,err:null,last:null};
@@ -702,13 +711,13 @@ function buildState(raw){
   var park=d==='d3'?'epic':(S.park[d]||'ioa');
   var pos=S.pos&&S.pos.park===park?S.pos.ll:PARKS[park].gate;
   // 今天不是园日：按开园时刻预览全天，路线不吃今天的实时数据（晚上会全是「关闭」）
-  var preview=!cd.auto&&!S.test.on,H=hoursFor(d);
+  var preview=!cd.auto&&!S.test.on,H=hoursFor(d,park),HB={},OP=H.open;day.parks.forEach(function(p){HB[p]=hoursFor(d,p);OP=Math.min(OP,HB[p].open)});
   var live={};if(raw){RIDES.forEach(function(r){if(S.cache[r.k])live[r.k]=S.cache[r.k]})}else if(!preview)live=snapLive();
   // 实时场次只属于今天：行前预览的园日不是今天，用参考场次
   var liveShows={};if(!preview)SHOWS.forEach(function(s){var c=S.cacheShows[s.k];if(c&&n.abs-c.t<6*3600000)liveShows[s.k]=c.list});
   var mock=null;if(S.test.on&&S.test.mock){mock={};RIDES.forEach(function(r,i){var h=n.min/60,f=h<10?0.5:h<12?0.9:h<17?1.15:h<19?0.95:0.7;mock[r.k]=Math.max(5,Math.round(r.typ*f*(0.8+((i*37)%40)/100)/5)*5)})}
   var tw=S.cache['train_'+park]&&n.abs-S.cache['train_'+park].t<15*60000?S.cache['train_'+park].standby:null;
-  return {day:d,auto:cd.auto,preview:preview,now:preview?H.open-1:n.min,absNow:n.abs,date:n.date,park:park,pos:pos,hours:H,done:S.done,live:live,manual:S.manual,mock:mock,skip:S.skip,rain:S.test.rain,liveShows:liveShows,trainWait:tw,pin:S.pin||null,extra:S.extra||{},mealPref:S.mealPref||{}};
+  return {day:d,auto:cd.auto,preview:preview,now:preview?OP-1:n.min,absNow:n.abs,date:n.date,park:park,pos:pos,hours:H,hoursBy:HB,done:S.done,live:live,manual:S.manual,mock:mock,skip:S.skip,rain:S.test.rain,liveShows:liveShows,trainWait:tw,pin:S.pin||null,extra:S.extra||{},mealPref:S.mealPref||{}};
 }
 function wcls(v,closed,stale){if(closed||v==null)return 'w-x';var c=v<=20?'w-g':v<=45?'w-a':v<=75?'w-o':'w-r';return c+(stale?' stale':'')}
 function wcol(v,closed){if(closed||v==null)return '#8a93a8';return v<=20?'#1f9d55':v<=45?'#d49b00':v<=75?'#e0661a':'#d33a2c'}
@@ -719,7 +728,7 @@ function renderStatus(){
   var st=buildState(),b=$('dstat');
   $('clk').textContent=hm(st.preview?parkNow().min:st.now);
   var H=st.hours,left=H.close-st.now,d0=daysToTrip();
-  $('left').textContent=st.preview?'奥兰多时间 · '+(d0>0?'距出发还有 '+d0+' 天':'行程已结束'):st.now<H.open?'开园 '+hm(H.open)+'（还有 '+(H.open-st.now)+' 分）':left>0?'离闭园 '+Math.floor(left/60)+' 小时 '+(left%60)+' 分':'已闭园';
+  $('left').textContent=st.preview?'奥兰多时间 · '+(d0>0?'距出发还有 '+d0+' 天':'行程已结束'):st.now<H.open?'开园 '+hm(H.open)+'（还有 '+(H.open-st.now)+' 分）':left>0?'离闭园 '+Math.floor(left/60)+' 小时 '+(left%60)+' 分':openElse(st)||'已闭园';
   b.className='pill';
   if(S.test.on){b.textContent='测试模式';b.className='pill warn'}
   else if(navigator.onLine===false){b.textContent='离线';b.className='pill warn'}
@@ -728,6 +737,8 @@ function renderStatus(){
   else if(net.state==='blocked')b.textContent='手动模式',b.className='pill off';
   else b.textContent='数据加载中';
 }
+// 现在这个园闭园了、同一天的另一个园还开着：说出来，别显示「已闭园」
+function openElse(st){var o=null;(dayById(st.day).parks||[]).forEach(function(p){var h=parkHours(st,p);if(p!==st.park&&h.close>st.now)o=p});return o?PARKS[st.park].zh+'已闭园 · '+PARKS[o].zh+'开到 '+hm(parkHours(st,o).close):null}
 function renderSegs(){
   var cd=curDay(),st=buildState();
   $('daySeg').innerHTML=DAYS.map(function(d){return '<button type="button" data-day="'+d.k+'" aria-pressed="'+(d.k===st.day)+'">'+esc(d.short)+'</button>'}).join('');
@@ -747,7 +758,7 @@ function renderNow(){
   if(rec.closed)hb='<div class="card hero"><div class="lbl">已闭园</div><div class="name">今天辛苦了</div><p>进度见下方，没完成的项目在「清单」里一目了然。</p></div>';
   var first=null;for(var fi=0;fi<plan.stops.length;fi++)if(plan.stops[fi].seq&&plan.stops[fi].e){first=plan.stops[fi];break}
   var heroKey=null;
-  if(!rec.closed&&first){var e0=first.e;e0.preopen=st.now<st.hours.open;if(first.pinned&&e0.reasons.indexOf('你手动指定先去这里')<0)e0.reasons.unshift('你手动指定先去这里');e0.reasons=e0.reasons||[];if(first.warn)e0.reasons.unshift('⚠ '+first.warn);if(plan.mine){e0.reasons=e0.reasons.filter(function(x){return x.indexOf('还差')<0});if(e0.reasons.indexOf('按你的计划')<0)e0.reasons.unshift('按你的计划');var left=myList(st.day).filter(function(x){return x.k===first.k}).length-doneOf(st,st.day,first.k);e0.remaining=Math.max(1,left);e0.isOpt=false}e0.wait=e0.wait!=null?e0.wait:first.wait;e0.remaining=e0.remaining||1;if(first.eta>st.now+20&&!e0.preopen)e0.reasons.unshift('现在没有更合适的，预计 '+hm(first.eta)+' 到这一站');hb=heroCard(e0,st,true);heroKey=first.k}
+  if(!rec.closed&&first){var e0=first.e;e0.preopen=st.now<parkHours(st,first.p).open;if(first.pinned&&e0.reasons.indexOf('你手动指定先去这里')<0)e0.reasons.unshift('你手动指定先去这里');e0.reasons=e0.reasons||[];if(first.warn)e0.reasons.unshift('⚠ '+first.warn);if(plan.mine){e0.reasons=e0.reasons.filter(function(x){return x.indexOf('还差')<0});if(e0.reasons.indexOf('按你的计划')<0)e0.reasons.unshift('按你的计划');var left=myList(st.day).filter(function(x){return x.k===first.k}).length-doneOf(st,st.day,first.k);e0.remaining=Math.max(1,left);e0.isOpt=false}e0.wait=e0.wait!=null?e0.wait:first.wait;e0.remaining=e0.remaining||1;if(first.eta>st.now+20&&!e0.preopen)e0.reasons.unshift('现在没有更合适的，预计 '+hm(first.eta)+' 到这一站');hb=heroCard(e0,st,true);heroKey=first.k}
   else if(!rec.closed)hb='<div class="card hero"><div class="lbl">现在</div><div class="name">今天的目标都完成了</div><p>剩下时间自由刷。下面「固定事项」里还有时间窗没到的项目。</p></div>';
   $('heroBox').innerHTML=hb;
   $('altBox').innerHTML=rec.items.filter(function(e){return keyOf(e)!==heroKey}).slice(0,2).map(function(e,i){return altCard(e,i+1)}).join('');
@@ -756,7 +767,9 @@ function renderNow(){
   var fx=[];
   rec.later.forEach(function(x){if(x.blocked==='later')fx.push({t:x.at,txt:x.r.zh+'：'+x.why});else if(x.kind==='show'&&x.at)fx.push({t:x.at,txt:x.s.zh+'：'+x.why});else if(x.blocked==='mlater')fx.push({t:x.at,txt:x.txt});else if(x.blocked==='xlater')fx.push({t:null,txt:x.f.zh+'：现在不顺路，路过附近时再插入'});else if(x.blocked==='skip')fx.push({t:x.until,txt:(x.r?x.r.zh:mkName(x.mk))+'：你点了「先跳过」，到点再推荐'});else if(x.blocked==='defer')fx.push({t:null,txt:x.r.zh+'：'+x.why});else if(x.blocked==='rain')fx.push({t:null,txt:x.r.zh+'：下雨停运，雨停后队最短'});else if(x.blocked==='closed')fx.push({t:null,txt:x.r.zh+'：目前关闭'})});
   (rec.all||[]).forEach(function(e){if(e.kind==='show'&&rec.items.indexOf(e)<0)fx.push({t:e.t,txt:e.s.zh+' 开场'})});
-  fx.push({t:st.hours.close,txt:'闭园（之前进队都能玩到）'});
+  // 双园日另一个园晚开：列出它的开园时间（每个园一次）
+  var nop={};rec.later.forEach(function(x){if(x.blocked==='notopen'&&!nop[x.r.p]){nop[x.r.p]=1;fx.push({t:parkHours(st,x.r.p).open,txt:PARKS[x.r.p].zh+'开园'})}});
+  var dps=dayById(st.day).parks;if(dps.length>1)dps.forEach(function(p){fx.push({t:parkHours(st,p).close,txt:PARKS[p].zh+'闭园（之前进队都能玩到）'})});else fx.push({t:st.hours.close,txt:'闭园（之前进队都能玩到）'});
   fx.sort(function(a,b){return (a.t==null?9999:a.t)-(b.t==null?9999:b.t)});
   $('fixedList').innerHTML=fx.map(function(f){return '<li><span class="t">'+(f.t==null?'—':hm(f.t))+'</span><span>'+esc(f.txt)+'</span></li>'}).join('');
   // 进度
@@ -1166,7 +1179,7 @@ function waitSheet(k){
 }
 function settingsSheet(){
   var st=buildState(),d=st.day,h=st.hours,t=S.test;
-  openSheet('<h2 style="margin-top:0">设置</h2><h3>'+esc(dayById(d).zh)+' 开闭园时间</h3><p class="small">'+(h.src==='api'?'来自 API':'默认 9:00–21:00，出发前按官方 App 改')+'</p><div class="row2"><label>开园<input type="time" id="hOpen" value="'+hm(h.open)+'"></label><label>闭园<input type="time" id="hClose" value="'+hm(h.close)+'"></label></div><button type="button" id="hSave" style="margin-top:8px;width:100%">保存开闭园时间</button><h3>测试模式（演练用）</h3><div class="row2"><label><input type="checkbox" id="tOn" '+(t.on?'checked':'')+' style="min-height:auto;width:22px;height:22px;vertical-align:-4px"> 开启</label><label><input type="checkbox" id="tRain" '+(t.rain?'checked':'')+' style="min-height:auto;width:22px;height:22px;vertical-align:-4px"> 下雨</label><label><input type="checkbox" id="tMock" '+(t.mock?'checked':'')+' style="min-height:auto;width:22px;height:22px;vertical-align:-4px"> 模拟等待</label></div><div class="row2" style="margin-top:8px"><label>日期<select id="tDate">'+DAYS.map(function(x){return '<option value="'+x.date+'"'+(x.date===t.date?' selected':'')+'>'+x.zh+'</option>'}).join('')+'</select></label><label>时间<input type="time" id="tTime" value="'+esc(t.time)+'"></label></div><div class="acts" style="margin-top:10px"><button type="button" class="primary" id="tSave">应用</button><button type="button" id="refreshBtn">立即刷新数据</button></div><h3>外观</h3><div class="layerbar" role="group" aria-label="外观">'+[['auto','跟随系统'],['light','浅色'],['dark','深色']].map(function(o){return '<button type="button" data-theme-set="'+o[0]+'" aria-pressed="'+((S.theme||'auto')===o[0])+'">'+o[1]+'</button>'}).join('')+'</div><h3>数据</h3><button type="button" id="resetBtn" style="width:100%">清空完成记录和手动数据</button><div id="resetConfirm"></div><p class="small">页面版本 '+VER+'</p><div class="acts" style="margin-top:12px"><button type="button" data-close="1">关闭</button></div>');
+  openSheet('<h2 style="margin-top:0">设置</h2><h3>'+esc(dayById(d).zh)+(dayById(d).parks.length>1?' · '+PARKS[st.park].zh:'')+' 开闭园时间</h3><p class="small">'+(h.src==='api'?'来自 API':'默认 9:00–21:00，出发前按官方 App 改')+'</p><div class="row2"><label>开园<input type="time" id="hOpen" value="'+hm(h.open)+'"></label><label>闭园<input type="time" id="hClose" value="'+hm(h.close)+'"></label></div><button type="button" id="hSave" style="margin-top:8px;width:100%">保存开闭园时间</button><h3>测试模式（演练用）</h3><div class="row2"><label><input type="checkbox" id="tOn" '+(t.on?'checked':'')+' style="min-height:auto;width:22px;height:22px;vertical-align:-4px"> 开启</label><label><input type="checkbox" id="tRain" '+(t.rain?'checked':'')+' style="min-height:auto;width:22px;height:22px;vertical-align:-4px"> 下雨</label><label><input type="checkbox" id="tMock" '+(t.mock?'checked':'')+' style="min-height:auto;width:22px;height:22px;vertical-align:-4px"> 模拟等待</label></div><div class="row2" style="margin-top:8px"><label>日期<select id="tDate">'+DAYS.map(function(x){return '<option value="'+x.date+'"'+(x.date===t.date?' selected':'')+'>'+x.zh+'</option>'}).join('')+'</select></label><label>时间<input type="time" id="tTime" value="'+esc(t.time)+'"></label></div><div class="acts" style="margin-top:10px"><button type="button" class="primary" id="tSave">应用</button><button type="button" id="refreshBtn">立即刷新数据</button></div><h3>外观</h3><div class="layerbar" role="group" aria-label="外观">'+[['auto','跟随系统'],['light','浅色'],['dark','深色']].map(function(o){return '<button type="button" data-theme-set="'+o[0]+'" aria-pressed="'+((S.theme||'auto')===o[0])+'">'+o[1]+'</button>'}).join('')+'</div><h3>数据</h3><button type="button" id="resetBtn" style="width:100%">清空完成记录和手动数据</button><div id="resetConfirm"></div><p class="small">页面版本 '+VER+'</p><div class="acts" style="margin-top:12px"><button type="button" data-close="1">关闭</button></div>');
 }
 
 // ===== 事件 =====
@@ -1220,7 +1233,7 @@ document.addEventListener('click',function(ev){
   if(A('data-close')){closeSheet();return}
   if(b.id==='gearBtn'){settingsSheet();return}
   if(b.id==='dstat'){refresh(true);return}
-  if(b.id==='hSave'){var o=toMin($('hOpen').value||'09:00'),c=toMin($('hClose').value||'21:00');var p2=st.day==='d3'?'epic':st.park;S.hours[st.day+':'+p2]={open:o,close:c,manual:true};if(st.day!=='d3'){var other=dayById(st.day).parks.filter(function(q){return q!==p2})[0];if(!S.hours[st.day+':'+other]||!S.hours[st.day+':'+other].manual)S.hours[st.day+':'+other]={open:o,close:c,manual:true}}save();closeSheet();renderAll();return}
+  if(b.id==='hSave'){var o=toMin($('hOpen').value||'09:00'),c=toMin($('hClose').value||'21:00');var p2=st.day==='d3'?'epic':st.park;S.hours[st.day+':'+p2]={open:o,close:c,manual:true};if(st.day!=='d3'){var other=dayById(st.day).parks.filter(function(q){return q!==p2})[0];if(!S.hours[st.day+':'+other])S.hours[st.day+':'+other]={open:o,close:c,src:'copied'}}save();closeSheet();renderAll();return}
   if(b.id==='tSave'){S.test={on:$('tOn').checked,rain:$('tRain').checked,mock:$('tMock').checked,date:$('tDate').value,time:$('tTime').value||'09:00'};if(S.test.on){var dd=DAYS.filter(function(x){return x.date===S.test.date})[0];if(dd)S.day=dd.k}CHG=S.test.rain?'下雨模式':'测试设置变了';save();closeSheet();renderAll();return}
   if(b.id==='refreshBtn'){closeSheet();refresh(true);return}
   if(b.id==='resetBtn'){$('resetConfirm').innerHTML='<p>确定清空三天的完成记录、手动等待和跳过记录吗？测试设置保留。</p><button type="button" id="resetYes" class="primary" style="width:100%">确定清空</button>';return}
